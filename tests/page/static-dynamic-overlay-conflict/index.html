@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+	<link rel="stylesheet" href="../assets/css/common.css" type="text/css">
+	<link rel="stylesheet" href="./css/style.css" type="text/css">
+
+	<title>Static / Dynamic Overlay / Stacking Context Conflict Test</title>
+</head>
+<body>
+
+<main>
+	<article>
+		<h1>Static / Dynamic Overlay / Stacking Context Conflict Test</h1>
+
+		<nav class="nav-bar">
+			<a class="nav-back-btn" href="../index.html">Return to Test Page Index</a>
+		</nav>
+
+		<section>
+			<h2>About</h2>
+
+			<p>This page verifies how Linkclump Plus's selection box is rendered against a competing overlay element, both when that overlay is already present in the page's static HTML (<strong>Static Overlay</strong>, same-page <code>z-index</code> stacking) and when it is injected <strong>dynamically</strong> after the page has already loaded, at a variety of DOM insertion points and <code>z-index</code> values (<strong>Dynamic Overlay</strong>). The dynamic case generalizes a real-world conflict observed against a third-party browser extension as the broader pattern: <em>a high-priority <code>z-index</code> element, or a Top Layer element, dynamically appended to <code>&lt;body&gt;</code></em>.</p>
+
+			<div class="note-box">
+				<strong>Why "dynamic" matters:</strong>
+				<p>A numeric <code>z-index</code> value or a one-time DOM insertion order can only ever win against elements that existed <em>before</em> it. An element inserted (or re-inserted) <em>after</em> Linkclump Plus's own selection box can still end up on top under the ordinary stacking-context rules, no matter how large a <code>z-index</code> Linkclump Plus uses. This page lets you reproduce that race directly and confirm that the Top Layer (Popover API) implementation is immune to ordinary stacking-context races.</p>
+			</div>
+
+			<div class="note-box">
+				<strong>Historical Background (up to v2.19.0 vs. Top Layer):</strong>
+				<p>In Linkclump Plus versions up to <code>v2.19.0</code> (numeric <code>z-index</code> only), the selection box is hidden beneath the injected overlay at high <code>z-index</code> values. With the Popover API (Top Layer) and Shadow DOM implementation, the selection box is expected to stay on top in every <code>z-index</code> / DOM-insertion combination below (except when another Top Layer element opens later, as noted in the table).</p>
+			</div>
+		</section>
+
+		<section>
+			<h2>Procedure &amp; Expected Results</h2>
+
+			<ol>
+				<li>For the <strong>Static Overlay</strong> case, drag-select across the stacked boxes and overlay below.</li>
+				<li>For the <strong>Competing Top Layer Element</strong> cases (<code>&lt;dialog&gt;</code> and <code>Popover</code>), test opening immediately and opening mid-drag via the delayed trigger.</li>
+				<li>For the <strong>Dynamic Overlay</strong> and <strong>Shadow DOM Host</strong> cases, choose an <strong>Insertion Point</strong> (where applicable) and a <strong>z-index</strong> value, then click the inject button. Optionally enable "Continuously re-inject" to simulate a competing element that re-renders itself on its own schedule.</li>
+				<li>For the <strong>CSS &amp; <code>::backdrop</code> Interference</strong> case, enable one or more interference rules before drag-selecting.</li>
+				<li>Hold the configured key and drag-select across the "Target Link List" while the overlay or interference rule is active, and repeat for every combination.</li>
+			</ol>
+
+			<table>
+				<thead>
+					<tr>
+						<th>Test Case / Insertion Point</th>
+						<th>Condition / <code>z-index</code></th>
+						<th>Expected Result</th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr>
+						<td><strong>Static Overlay</strong> (same-page, present in the initial HTML; Box A/B/C under a semi-transparent overlay)</td>
+						<td><code>1</code> / <code>2</code> / <code>3</code> / <code>4</code></td>
+						<td>All Selected: Box A, B, and C are all detected regardless of <code>z-index</code> or overlay text (bounding-box hit-testing only; see <code>visibility/index.html</code> for the related visibility-state filter rules).</td>
+					</tr>
+					<tr>
+						<td><strong>Competing Top Layer Element: <code>&lt;dialog&gt;</code></strong> (<code>showModal()</code>)</td>
+						<td>Open before drag / mid-drag</td>
+						<td>Opening before drag makes the page <code>inert</code> so no selection starts; opening mid-drag paints the modal dialog above the selection box (documented known limitation).</td>
+					</tr>
+					<tr>
+						<td><strong>Competing Top Layer Element: Popover</strong> (<code>showPopover()</code>)</td>
+						<td>Open before drag / mid-drag</td>
+						<td>Page remains interactive; whichever Top Layer entry was shown more recently paints on top (documented known limitation).</td>
+					</tr>
+					<tr>
+						<td>Inside <code>&lt;section class="case-card"&gt;</code> (descendant of <code>&lt;body&gt;</code>), immediately after an arbitrary existing element (here: right after <code>#target-link-list</code>)</td>
+						<td><code>1</code> / <code>1000</code> / <code>1000000</code> / <code>2147483646</code></td>
+						<td>Selection box and link highlights render above the overlay regardless of its <code>z-index</code>.</td>
+					</tr>
+					<tr>
+						<td>Immediately after <code>&lt;body&gt;</code> itself (i.e. appended as a child of <code>&lt;html&gt;</code>, following <code>&lt;body&gt;</code>)</td>
+						<td><code>1</code> / <code>1000</code> / <code>1000000</code> / <code>2147483646</code></td>
+						<td>Visually indistinguishable from the row above (both the injected overlay and Linkclump Plus's Top Layer rendering ignore DOM tree depth here - see the note-box below the controls). Use the on-page placement readout, not the visual result, to confirm this insertion point was actually exercised.</td>
+					</tr>
+					<tr>
+						<td>Appended as the <strong>last child of <code>&lt;body&gt;</code></strong>, inside an <strong>open Shadow DOM</strong> whose internal element contains its own <code>&lt;a&gt;</code> links</td>
+						<td><code>1</code> / <code>1000</code> / <code>1000000</code> / <code>2147483646</code></td>
+						<td><strong>Rendering</strong> (Top Layer behavior): selection box/highlights still render above it regardless of <code>z-index</code> or Shadow DOM encapsulation. <strong>Detection</strong> (a separate, out-of-scope concern): the on-page readout reports whether light-DOM traversal (<code>document.links</code> / <code>document.querySelectorAll("a")</code>) reaches the links inside the overlay's Shadow DOM; it is not expected to, which is a possible cause when a site or extension encapsulates links inside Shadow DOM.</td>
+					</tr>
+					<tr>
+						<td><strong>CSS &amp; <code>::backdrop</code> Interference</strong> (<code>!important</code> rules on <code>*</code>, <code>linkclump-plus</code>, and <code>*::backdrop</code>)</td>
+						<td>Individual or combined rules</td>
+						<td>Selection box, counter label, and link highlights remain styled, visible, and non-blocking, with no red backdrop tinting or pointer interception.</td>
+					</tr>
+				</tbody>
+			</table>
+
+			<h3>Default Page Style</h3>
+
+<pre class="code-block"><code>:root {
+	--font-size-base: 16px;
+}
+
+html, body {
+	margin: 0;
+	padding: 0;
+}</code></pre>
+		</section>
+
+		<section>
+			<h2>Test Cases</h2>
+
+			<section class="case-card">
+				<h3>Static Overlay (Same-Page z-index Stacking)</h3>
+
+				<p>Drag-select across the stacked boxes and overlay. All three boxes are present in the page's initial HTML - no JavaScript insertion is involved in this case (contrast with "Overlay Injection Controls" below).</p>
+
+				<div class="overlapping-container">
+					<div class="box box-a"><a href="#box-a">Box A</a></div>
+					<div class="box box-b"><a href="#box-b">Box B</a></div>
+					<div class="box box-c"><a href="#box-c">Box C</a></div>
+					<div class="overlay">Overlay Text</div>
+				</div>
+			</section>
+
+			<section class="case-card">
+				<h3>Competing Top Layer Element: &lt;dialog&gt; (showModal())</h3>
+
+				<p>Opens another native Top Layer element - a modal <code>&lt;dialog&gt;</code> - to test interaction with Linkclump Plus's own Popover-based selection UI. Unlike the overlay cases above (plain <code>z-index</code>), this competitor is <em>also</em> promoted to the Top Layer, which is the known limitation documented in the specification: whichever Top Layer entry was shown more recently paints on top.</p>
+
+				<div class="note-box">
+					<strong>Two scenarios to try:</strong>
+					<ol>
+						<li><strong>Open first, then try to select:</strong> click "Open Now", then attempt a drag-select. A <code>showModal()</code> dialog makes the rest of the page <code>inert</code>, so no selection should be possible at all until the dialog is closed - this is expected, correct browser behavior, not a Linkclump Plus bug.</li>
+						<li><strong>Open mid-drag:</strong> click "Open After Delay", then immediately start a drag-select and hold it through the countdown. This tests what happens if a dialog appears <em>while</em> Linkclump Plus's own popover is already open and in the Top Layer.</li>
+					</ol>
+				</div>
+
+				<div class="control-panel">
+					<button type="button" class="action-btn" id="openCompetingDialogBtn">Open Now</button>
+					<label>
+						Delay (ms): <input type="number" id="competingDialogDelay" class="delay-input" value="2000" min="0" step="500">
+					</label>
+					<button type="button" class="action-btn" id="openCompetingDialogDelayedBtn">Open After Delay</button>
+					<button type="button" class="action-btn" id="closeCompetingDialogBtn">Close</button>
+				</div>
+
+				<p id="competing-dialog-status" class="note-text">Dialog not opened yet.</p>
+			</section>
+
+			<section class="case-card">
+				<h3>Competing Top Layer Element: Popover (showPopover())</h3>
+
+				<p>Opens another native Top Layer element via <code>showPopover()</code> (<code>popover="manual"</code>, the same mechanism used by Linkclump Plus's own selection UI). Unlike <code>&lt;dialog&gt;</code>, a manual popover does <em>not</em> make the rest of the page <code>inert</code>, so the page underneath should remain interactive while it is open.</p>
+
+				<div class="control-panel">
+					<button type="button" class="action-btn" id="openCompetingPopoverBtn">Open Now</button>
+					<label>
+						Delay (ms): <input type="number" id="competingPopoverDelay" class="delay-input" value="2000" min="0" step="500">
+					</label>
+					<button type="button" class="action-btn" id="openCompetingPopoverDelayedBtn">Open After Delay</button>
+					<button type="button" class="action-btn" id="closeCompetingPopoverBtn">Close</button>
+				</div>
+
+				<p id="competing-popover-status" class="note-text">Popover not opened yet.</p>
+			</section>
+
+			<section class="case-card">
+				<h3>Other Top Layer Case</h3>
+
+				<p>Other <strong>Top Layer-promoting APIs</strong> that are not covered here are candidates for future test cases.</p>
+				<p>The Fullscreen API (<code>element.requestFullscreen()</code>) also promotes an element to the Top Layer and may hide open popovers per spec; native form controls such as <code>&lt;select&gt;</code> dropdowns and <code>&lt;input type="color"&gt;</code> pickers render in browser-internal top-layer-like surfaces outside the DOM entirely. None of these are implemented as test cases on this page yet.</p>
+			</section>
+
+			<section class="case-card">
+				<h3>Overlay Injection Controls</h3>
+
+				<fieldset>
+					<legend>Insertion Point</legend>
+					<label>
+						<input type="radio" name="insertion-point" value="after-target" checked />
+						Inside &lt;section class="case-card"&gt;, right after #target-link-list
+					</label>
+					<label>
+						<input type="radio" name="insertion-point" value="after-body" />
+						Immediately after &lt;body&gt; (child of &lt;html&gt;)
+					</label>
+				</fieldset>
+
+				<fieldset>
+					<legend>z-index</legend>
+					<label>
+						<input type="radio" name="z-index-value" value="1" />
+						1
+					</label>
+					<label>
+						<input type="radio" name="z-index-value" value="1000" />
+						1000
+					</label>
+					<label>
+						<input type="radio" name="z-index-value" value="1000000" />
+						1000000
+					</label>
+					<label>
+						<input type="radio" name="z-index-value" value="2147483646" checked />
+						2147483646 (max - 1, matches the v2.19.0 Linkclump Plus value)
+					</label>
+				</fieldset>
+
+				<div class="control-panel">
+					<button type="button" class="action-btn" id="injectOverlayBtn">Inject Overlay</button>
+					<button type="button" class="action-btn" id="removeOverlayBtn">Remove Overlay</button>
+				</div>
+
+				<fieldset>
+					<legend>Continuous Re-injection</legend>
+					<label>
+						<input type="checkbox" id="continuousReinject" />
+						Continuously re-inject every 1s (simulates a competing element that re-renders on its own schedule, e.g. a competing browser extension)
+					</label>
+				</fieldset>
+
+				<p id="overlay-status" class="note-text">No overlay injected yet.</p>
+				<p id="overlay-placement" class="note-text">(no overlay currently present)</p>
+
+				<div class="note-box">
+					<strong>Why "after #target-link-list" and "after &lt;body&gt;" can look identical:</strong>
+					<p>The injected overlay uses <code>position: fixed</code> covering the full viewport, so it renders at the same visual position regardless of where in the DOM tree it lives (as long as no ancestor establishes its own containing block). Linkclump Plus's own Top Layer rendering is <em>also</em> independent of DOM tree position by design. Seeing the exact same visual result for both insertion points is therefore the <strong>expected, correct</strong> outcome, not a sign that nothing happened - use the placement readout above, not the overlay's appearance, to confirm which insertion point was actually exercised.</p>
+				</div>
+			</section>
+
+			<section class="case-card">
+				<h3>Shadow DOM Host with Internal Links (Body-End Insertion Fidelity Case)</h3>
+
+				<p>Generalizes the pattern observed in a third-party extension as: a custom element appended as the <strong>last child of &lt;body&gt;</strong>, containing an <strong>open Shadow DOM</strong> whose internal <code>position: fixed</code> element uses a CSS custom property (<code>--z-index-property</code>) for its <code>z-index</code>, and which contains real <code>&lt;a&gt;</code> links of its own.</p>
+
+				<div class="note-box">
+					<strong>Two different questions, tested together:</strong>
+					<ol>
+						<li><strong>Rendering (Top Layer behavior):</strong> Does Linkclump Plus's own selection box/highlights still render above this element, regardless of it using Shadow DOM and being appended at the very end of <code>&lt;body&gt;</code>?</li>
+						<li><strong>Detection (a separate, out-of-scope concern):</strong> Can Linkclump Plus's own link-scanning logic even see the <code>&lt;a&gt;</code> links living inside this <em>other</em> element's Shadow DOM at all? Standard light-DOM traversal (<code>document.links</code> / <code>document.querySelectorAll("a")</code>) does not cross shadow boundaries, even for an "open" shadow root - the readout below measures that directly rather than leaving it to inference.</li>
+					</ol>
+				</div>
+
+				<fieldset>
+					<legend>z-index (set via --z-index-property)</legend>
+					<label>
+						<input type="radio" name="shadow-link-overlay-z-index" value="1" />
+						1
+					</label>
+					<label>
+						<input type="radio" name="shadow-link-overlay-z-index" value="1000" />
+						1000
+					</label>
+					<label>
+						<input type="radio" name="shadow-link-overlay-z-index" value="1000000" />
+						1000000
+					</label>
+					<label>
+						<input type="radio" name="shadow-link-overlay-z-index" value="2147483646" checked />
+						2147483646
+					</label>
+				</fieldset>
+
+				<div class="control-panel">
+					<button type="button" class="action-btn" id="injectShadowLinkOverlayBtn">Inject Shadow DOM Overlay (body-end)</button>
+					<button type="button" class="action-btn" id="removeShadowLinkOverlayBtn">Remove</button>
+				</div>
+
+				<p id="shadow-link-overlay-status" class="note-text">No Shadow DOM overlay injected yet.</p>
+				<p id="shadow-link-overlay-detection" class="note-text">(inject the overlay to run the detection check)</p>
+			</section>
+
+			<section class="case-card">
+				<h3>CSS &amp; <code>::backdrop</code> Interference (Shadow DOM &amp; Host Isolation)</h3>
+
+				<p>Injects aggressive page-level <code>!important</code> CSS rules to verify that Linkclump Plus's selection box, counter label, and link highlights remain styled, visible, and non-blocking via Shadow DOM encapsulation and <code>:host { all: initial !important; ... }</code>.</p>
+
+				<fieldset>
+					<legend>Interference Rules</legend>
+					<label>
+						<input type="checkbox" id="cssInterferenceBorder" />
+						<code>* { border-color: #fff !important; }</code> (attempts to override selection box &amp; highlight colors)
+					</label>
+					<label>
+						<input type="checkbox" id="cssInterferenceHost" />
+						<code>linkclump-plus { opacity: 0 !important; contain: paint !important; visibility: hidden !important; pointer-events: auto !important; position: static !important; writing-mode: vertical-rl !important; }</code> (attempts to break host visibility, layout, and pointer pass-through)
+					</label>
+					<label>
+						<input type="checkbox" id="cssInterferenceBackdrop" />
+						<code>*::backdrop { background: rgba(255, 0, 0, 0.5) !important; display: block !important; pointer-events: auto !important; }</code> (attempts to tint the screen red and block clicks when a Top Layer popover opens)
+					</label>
+				</fieldset>
+
+				<p id="css-interference-status" class="note-text">No CSS interference rules active.</p>
+			</section>
+
+			<section class="case-card">
+				<h3>Target Link List</h3>
+
+				<p>Hold the configured key and drag-select across the links below while an overlay (see controls above) is present.</p>
+
+				<div id="target-link-list">
+					<div id="links-list">
+						<ul>
+							<li>Search Engines:
+								<ul>
+									<li><a href="https://www.google.com" target="_blank" rel="noopener">Google</a></li>
+									<li><a href="https://www.bing.com" target="_blank" rel="noopener">Bing</a></li>
+									<li><a href="https://www.yahoo.com" target="_blank" rel="noopener">Yahoo</a></li>
+									<li><a href="https://duckduckgo.com" target="_blank" rel="noopener">DuckDuckGo</a></li>
+								</ul>
+							</li>
+							<li>Images:
+								<ul>
+									<li><a href="https://placehold.jp/3d4070/ffffff/128x128.png" target="_blank" rel="noopener">01: https://placehold.jp/3d4070/ffffff/128x128.png</a></li>
+									<li><a href="https://placehold.jp/d9534f/ffffff/128x128.png" target="_blank" rel="noopener">02: https://placehold.jp/d9534f/ffffff/128x128.png</a></li>
+									<li><a href="https://placehold.jp/2e7d32/ffffff/128x128.png" target="_blank" rel="noopener">03: https://placehold.jp/2e7d32/ffffff/128x128.png</a></li>
+								</ul>
+							</li>
+						</ul>
+					</div>
+
+					<div id="links-images">
+						<a href="https://placehold.jp/3d4070/ffffff/128x128.png" target="_blank" rel="noopener"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Crect width='128' height='128' fill='%233d4070'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='sans-serif' font-size='16'%3E01%3C/text%3E%3C/svg%3E" width="128" height="128" alt="Image Link 01"></a>
+						<a href="https://placehold.jp/d9534f/ffffff/128x128.png" target="_blank" rel="noopener"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Crect width='128' height='128' fill='%23d9534f'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='sans-serif' font-size='16'%3E02%3C/text%3E%3C/svg%3E" width="128" height="128" alt="Image Link 02"></a>
+						<a href="https://placehold.jp/2e7d32/ffffff/128x128.png" target="_blank" rel="noopener"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Crect width='128' height='128' fill='%232e7d32'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='sans-serif' font-size='16'%3E03%3C/text%3E%3C/svg%3E" width="128" height="128" alt="Image Link 03"></a>
+					</div>
+				</div>
+			</section>
+		</section>
+	</article>
+</main>
+
+<script src="./js/script.js"></script>
+
+</body>
+</html>

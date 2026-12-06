@@ -4,59 +4,6 @@
 	--radius: 256;
 }
 
-#css-layout-position {
-	--box-size: 512;
-
-	.boxes {
-		position: relative;
-
-		margin : 1rem 0;
-		padding: 0;
-
-		width : calc(var(--box-size) * 1px);
-
-		> div {
-			margin : 0.5rem 0;
-			padding: 0 0.5rem;
-
-			border       : 1px solid #ddd;
-			border-radius: 0.5rem;
-			box-sizing   : border-box;
-
-			> a {
-				font-family: Impact;
-				font-weight: 700;
-				font-size: 3rem;
-			}
-		}
-	}
-}
-#css-layout-position:has(#css-layout-position-switch-style:checked) {
-	.pattern01 {
-		position: static;
-	}
-	.pattern02 {
-		position: relative;
-		top     : 128px;
-		left    : 128px;
-	}
-	.pattern03 {
-		position: absolute;
-		bottom  : 0;
-		right   : 0;
-	}
-	.pattern04 {
-		position: fixed;
-		top     : 32px;
-		left    : 32px;
-	}
-	.pattern05 {
-		position: sticky;
-		top     : 32px;
-		right   : 32px;
-	}
-}
-
 #offset-with-transform:has(#offset-with-transform-switch-style:checked) {
 	height: 256px;
 

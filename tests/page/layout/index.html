@@ -22,11 +22,11 @@
 		<section>
 			<h2>About</h2>
 
-			<p>This page verifies Linkclump Plus's link selection function within elements to which basic CSS layout properties (margin, padding, width constraints, positioning) are applied.</p>
+			<p>This page verifies Linkclump Plus's link selection function within elements to which basic CSS layout properties (margin, padding, width constraints, positioning, flex layout, image link display) are applied.</p>
 
 			<div class="note-box">
 				<strong>Known Historical Precaution:</strong>
-				<p>Pages with fixed <code>body</code> width and <code>margin: 0 auto</code> can shift cursor coordinate mapping relative to document bounds. This page allows testing combinations of body constraints and container positions.</p>
+				<p>Pages with fixed <code>body</code> width and <code>margin: 0 auto</code> can shift cursor coordinate mapping relative to document bounds. In addition, image links (<code>&lt;a&gt;&lt;img&gt;&lt;/a&gt;</code>) inside <code>inline</code>, <code>inline-block</code>, or <code>flex</code> containers and absolute-positioned overlay containers can fail to be detected if bounding boxes are miscalculated. This page allows testing combinations of body constraints, container positions, flex directions, and image link displays.</p>
 			</div>
 		</section>
 
@@ -68,6 +68,21 @@
 						<td><code>#linklist-container</code></td>
 						<td>Links staying in viewport during scroll are detected at current viewport offset.</td>
 					</tr>
+					<tr>
+						<td><code>display: flex; flex-direction: column / row;</code></td>
+						<td><code>#linklist-container</code></td>
+						<td>Both text links and image links arranged in flex column or row layout are accurately detected.</td>
+					</tr>
+					<tr>
+						<td><code>display: inline / inline-block / block;</code></td>
+						<td><code>#links-images a</code></td>
+						<td>Image links (<code>&lt;a&gt;&lt;img&gt;&lt;/a&gt;</code>) are detected within the selection box regardless of anchor display mode.</td>
+					</tr>
+					<tr>
+						<td><code>position: absolute; z-index: 2147483646; line-height: 0;</code></td>
+						<td><code>#links-images</code></td>
+						<td>Image links overlaid on top of <code>#links-list</code> are detected accurately.</td>
+					</tr>
 				</tbody>
 			</table>
 
@@ -79,8 +94,12 @@
 	--font-size-base: 16px;
 }
 
+*:not(img) {
+	box-sizing: border-box;
+}
+
 html, body {
-	margin : 0;
+	margin: 0;
 	padding: 0;
 }
 
@@ -88,9 +107,17 @@ html {
 	font-size: var(--font-size-base);
 }
 
-main {
-	margin: 0;
+header, main, footer {
+	margin: 1rem 0;
 	padding: 0;
+}
+
+article {
+	margin: 0 auto;
+	padding: 1rem;
+	width: fit-content;
+	max-inline-size: 67.5rem;
+	min-width: min(100%, 1080px);
 }</code></pre>
 		</section>
 
@@ -122,7 +149,7 @@ main {
 					<legend>Body Width Constraints</legend>
 						<label>
 							<input type="radio" id="css-add-style-initwidth-to-body" name="maxmin-width" checked />
-							Apply "body &gt;&gt; max-width &amp; min-width initial"
+							Apply "body &gt;&gt; max-width: initial; min-width: inherit;"
 						</label>
 						<label>
 							<input type="radio" id="css-add-style-maxwidth-to-body" name="maxmin-width" />
@@ -142,7 +169,7 @@ main {
 					<legend>Container Positioning</legend>
 						<label>
 							<input type="radio" id="css-add-style-position-static" name="position" checked />
-							Apply "#linklist-container &gt;&gt; position: static;"
+							Apply "#linklist-container &gt;&gt; position: static;" (becomes <code>relative</code> when image overlay is active)
 						</label>
 						<label>
 							<input type="radio" id="css-add-style-position-relative" name="position" />
@@ -166,21 +193,87 @@ main {
 			<section class="case-card">
 				<h3>Target Link List</h3>
 
-				<p>This link list is the target of the style settings selected above. Depending on the option, the CSS is applied either to <code>&lt;body&gt;</code> or to the <code>#linklist-container</code> element wrapping this list. Hold the configured key and drag-select across the links below; verify that Linkclump Plus still detects and selects them correctly regardless of the applied style. (To test <code>position: sticky;</code>, scroll down the page after selecting that option.)</p>
+				<p>This link list is the target of the style settings selected above (applied to <code>&lt;body&gt;</code> or <code>#linklist-container</code>) as well as the internal layout options below (applied to <code>#linklist-container</code> or <code>#links-images</code>). Hold the configured key and drag-select across the links below; verify that Linkclump Plus still detects and selects them correctly regardless of the applied style. (To test <code>position: fixed;</code> or <code>position: sticky;</code>, scroll down the page after selecting either option.)</p>
+
+				<fieldset>
+					<legend>Flex &amp; Overlay Layout</legend>
+						<label>
+							<input type="radio" id="css-add-style-flex-default" name="flex-layout" checked />
+							Apply "#linklist-container &gt;&gt; display: block;" (default)
+						</label>
+						<label>
+							<input type="radio" id="css-add-style-flex-column" name="flex-layout" />
+							Apply "#linklist-container &gt;&gt; display: flex; flex-direction: column;"
+						</label>
+						<label>
+							<input type="radio" id="css-add-style-flex-row" name="flex-layout" />
+							Apply "#linklist-container &gt;&gt; display: flex; flex-direction: row;"
+						</label>
+						<label>
+							<input type="radio" id="css-add-style-img-links-overlay" name="flex-layout" />
+							Apply "#links-images &gt;&gt; position: absolute; top: 0; left: 0; z-index: 2147483646;" (overlay on #links-list)
+						</label>
+				</fieldset>
+
+				<fieldset>
+					<legend>Image Link Display</legend>
+						<label>
+							<input type="radio" id="css-add-style-img-link-inline" name="img-link-display" checked />
+							Apply "#links-images a &gt;&gt; display: inline;" (default)
+						</label>
+						<label>
+							<input type="radio" id="css-add-style-img-link-inline-block" name="img-link-display" />
+							Apply "#links-images a &gt;&gt; display: inline-block; position: relative;"
+						</label>
+						<label>
+							<input type="radio" id="css-add-style-img-link-block" name="img-link-display" />
+							Apply "#links-images a &gt;&gt; display: block;"
+						</label>
+				</fieldset>
 
 				<div id="linklist-container">
-					<div id="linklist">
+					<div id="links-list">
 						<ul>
-							<li><a href="https://www.google.com" target="_blank" rel="noopener">Google</a></li>
-							<li><a href="https://www.bing.com" target="_blank" rel="noopener">Bing</a></li>
-							<li><a href="https://www.yahoo.com" target="_blank" rel="noopener">Yahoo</a></li>
-							<li><a href="https://duckduckgo.com" target="_blank" rel="noopener">DuckDuckGo</a></li>
+							<li>Search Engines:
+								<ul>
+									<li><a href="https://www.google.com" target="_blank" rel="noopener">Google</a></li>
+									<li><a href="https://www.bing.com" target="_blank" rel="noopener">Bing</a></li>
+									<li><a href="https://www.yahoo.com" target="_blank" rel="noopener">Yahoo</a></li>
+									<li><a href="https://duckduckgo.com" target="_blank" rel="noopener">DuckDuckGo</a></li>
+								</ul>
+							</li>
+							<li>Images:
+								<ul>
+									<li><a href="https://placehold.jp/3d4070/ffffff/128x128.png" target="_blank" rel="noopener">01: https://placehold.jp/3d4070/ffffff/128x128.png</a></li>
+									<li><a href="https://placehold.jp/d9534f/ffffff/128x128.png" target="_blank" rel="noopener">02: https://placehold.jp/d9534f/ffffff/128x128.png</a></li>
+									<li><a href="https://placehold.jp/2e7d32/ffffff/128x128.png" target="_blank" rel="noopener">03: https://placehold.jp/2e7d32/ffffff/128x128.png</a></li>
+									<li><a href="https://placehold.jp/1976d2/ffffff/128x128.png" target="_blank" rel="noopener">04: https://placehold.jp/1976d2/ffffff/128x128.png</a></li>
+									<li><a href="https://placehold.jp/e65100/ffffff/128x128.png" target="_blank" rel="noopener">05: https://placehold.jp/e65100/ffffff/128x128.png</a></li>
+									<li><a href="https://placehold.jp/6a1b9a/ffffff/128x128.png" target="_blank" rel="noopener">06: https://placehold.jp/6a1b9a/ffffff/128x128.png</a></li>
+									<li><a href="https://placehold.jp/00838f/ffffff/128x128.png" target="_blank" rel="noopener">07: https://placehold.jp/00838f/ffffff/128x128.png</a></li>
+									<li><a href="https://placehold.jp/c2185b/ffffff/128x128.png" target="_blank" rel="noopener">08: https://placehold.jp/c2185b/ffffff/128x128.png</a></li>
+									<li><a href="https://placehold.jp/5d4037/ffffff/128x128.png" target="_blank" rel="noopener">09: https://placehold.jp/5d4037/ffffff/128x128.png</a></li>
+									<li><a href="https://placehold.jp/37474f/ffffff/128x128.png" target="_blank" rel="noopener">10: https://placehold.jp/37474f/ffffff/128x128.png</a></li>
+								</ul>
+							</li>
 						</ul>
 					</div>
-				</div>
 
+					<div id="links-images">
+						<a href="https://placehold.jp/3d4070/ffffff/128x128.png" target="_blank" rel="noopener"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Crect width='128' height='128' fill='%233d4070'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='sans-serif' font-size='16'%3E01%3C/text%3E%3C/svg%3E" width="128" height="128" alt="Image Link 01"></a>
+						<a href="https://placehold.jp/d9534f/ffffff/128x128.png" target="_blank" rel="noopener"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Crect width='128' height='128' fill='%23d9534f'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='sans-serif' font-size='16'%3E02%3C/text%3E%3C/svg%3E" width="128" height="128" alt="Image Link 02"></a>
+						<a href="https://placehold.jp/2e7d32/ffffff/128x128.png" target="_blank" rel="noopener"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Crect width='128' height='128' fill='%232e7d32'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='sans-serif' font-size='16'%3E03%3C/text%3E%3C/svg%3E" width="128" height="128" alt="Image Link 03"></a>
+						<a href="https://placehold.jp/1976d2/ffffff/128x128.png" target="_blank" rel="noopener"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Crect width='128' height='128' fill='%231976d2'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='sans-serif' font-size='16'%3E04%3C/text%3E%3C/svg%3E" width="128" height="128" alt="Image Link 04"></a>
+						<a href="https://placehold.jp/e65100/ffffff/128x128.png" target="_blank" rel="noopener"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Crect width='128' height='128' fill='%23e65100'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='sans-serif' font-size='16'%3E05%3C/text%3E%3C/svg%3E" width="128" height="128" alt="Image Link 05"></a>
+						<a href="https://placehold.jp/6a1b9a/ffffff/128x128.png" target="_blank" rel="noopener"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Crect width='128' height='128' fill='%236a1b9a'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='sans-serif' font-size='16'%3E06%3C/text%3E%3C/svg%3E" width="128" height="128" alt="Image Link 06"></a>
+						<a href="https://placehold.jp/00838f/ffffff/128x128.png" target="_blank" rel="noopener"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Crect width='128' height='128' fill='%2300838f'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='sans-serif' font-size='16'%3E07%3C/text%3E%3C/svg%3E" width="128" height="128" alt="Image Link 07"></a>
+						<a href="https://placehold.jp/c2185b/ffffff/128x128.png" target="_blank" rel="noopener"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Crect width='128' height='128' fill='%23c2185b'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='sans-serif' font-size='16'%3E08%3C/text%3E%3C/svg%3E" width="128" height="128" alt="Image Link 08"></a>
+						<a href="https://placehold.jp/5d4037/ffffff/128x128.png" target="_blank" rel="noopener"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Crect width='128' height='128' fill='%235d4037'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='sans-serif' font-size='16'%3E09%3C/text%3E%3C/svg%3E" width="128" height="128" alt="Image Link 09"></a>
+						<a href="https://placehold.jp/37474f/ffffff/128x128.png" target="_blank" rel="noopener"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Crect width='128' height='128' fill='%2337474f'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='sans-serif' font-size='16'%3E10%3C/text%3E%3C/svg%3E" width="128" height="128" alt="Image Link 10"></a>
+					</div>
+				</div>
 				<div class="scroll-spacer-tall">
-					<p><b>Note</b>: The height of this section is added to "height: 96rem;" to allow for scrolling, which is useful for testing (for "position: sticky; top: 1rem;") link selection in a scrollable context.</p>
+					<p><b>Note</b>: When <code>position: fixed;</code> or <code>position: sticky;</code> is selected above, this spacer expands to <code>height: 96rem;</code> inside the same <code>.case-card</code> container so the page can scroll while <code>#linklist-container</code> sticks or stays fixed.</p>
 				</div>
 			</section>
 		</section>

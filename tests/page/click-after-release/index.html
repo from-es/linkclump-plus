@@ -38,7 +38,7 @@
 
 			<ol>
 				<li>Set the action to <em>Opened as New Tabs</em> (default: key <code>Z</code> + left mouse button). Repeat with <code>Ctrl</code> as the key if you like.</li>
-				<li>Hold the key, press the mouse button at the <em>Start</em> position, drag over the links, and release at the <em>End</em> position of each row below.</li>
+				<li>Hold the key, press the mouse button at the <em>Start</em> position, drag at least <code>8px</code> (<code>DRAG_THRESHOLD_MIN_PX</code>) over the links so the selection box activates, and release at the <em>End</em> position of each row below. (Drags shorter than <code>8px</code> do not activate Linkclump Plus and behave as normal clicks.)</li>
 				<li>Compare the result with <em>Expected</em>. <em>Outside</em> means the grey area to the right of the links (or the white area around the list).</li>
 				<li>Reload this page between rows if it navigated.</li>
 			</ol>

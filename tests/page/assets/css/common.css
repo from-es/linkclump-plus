@@ -26,8 +26,11 @@ body {
 }
 
 header, main, footer {
-	margin: 0;
+	margin: 1rem 0;
 	padding: 0;
+}
+body > :is(header, main, footer):not(:has(~ :is(header, main, footer))) {
+	margin-bottom: 3rem;
 }
 
 article {
@@ -169,11 +172,6 @@ h3 {
 h4, h5, h6 {
 	padding-left: 0.5rem;
 	border-bottom: dotted 2px #888;
-}
-
-main > article {
-	margin-top: 1rem;
-	margin-bottom: 3rem;
 }
 
 article > h1:first-of-type {

@@ -63,10 +63,68 @@ body:has(#css-add-style-position-sticky:checked) #linklist-container {
 
 #linklist-container {
 	background-color: #fff;
-}
-
-#linklist {
 	border: calc(1rem / 16) solid #000;
 	border-radius: 0.5rem;
 	padding: 1rem;
+}
+
+body:has(#css-add-style-position-static:checked):has(#css-add-style-img-links-overlay:checked) #linklist-container {
+	position: relative;
+}
+
+body:has(#css-add-style-flex-default:checked) #linklist-container {
+	display: block;
+}
+body:has(#css-add-style-flex-column:checked) #linklist-container {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+}
+body:has(#css-add-style-flex-row:checked) #linklist-container {
+	display: flex;
+	flex-direction: row;
+	gap: 1rem;
+	align-items: flex-start;
+}
+body:has(#css-add-style-img-links-overlay:checked) #links-images {
+	position: absolute;
+	top: 0;
+	left: 0;
+	z-index: 2147483646;
+	box-sizing: border-box;
+	width: calc(100% - 2rem);
+	margin: 1rem;
+	padding: 1rem;
+	border-radius: 8px;
+	background: rgba(0, 0, 0, 0.9);
+	line-height: 0;
+}
+
+body:has(#css-add-style-flex-default:checked) #links-images {
+	margin-top: 1rem;
+}
+#links-images img {
+	display: inline;
+	margin: 0.25rem;
+	vertical-align: bottom;
+}
+
+body:has(#css-add-style-img-link-inline:checked) #links-images a {
+	display: inline;
+}
+body:has(#css-add-style-img-link-inline-block:checked) #links-images a {
+	display: inline-block;
+	position: relative;
+}
+body:has(#css-add-style-img-link-block:checked) #links-images a {
+	display: block;
+}
+
+.scroll-spacer-tall {
+	height: auto;
+	margin-top: 1rem;
+}
+body:has(#css-add-style-position-fixed:checked) .scroll-spacer-tall,
+body:has(#css-add-style-position-sticky:checked) .scroll-spacer-tall {
+	height: 96rem;
 }
