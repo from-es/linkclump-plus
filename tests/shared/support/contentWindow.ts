@@ -8,22 +8,53 @@
 import { OS_WIN } from "@/assets/js/constants/os";
 import { MOUSE_BUTTON_NONE } from "@/assets/js/constants/mouseButton";
 import { CUSTOM_TAG_LINKCLUMP } from "@/assets/js/constants/ui";
-import { type IntentionalAnyForValidation } from "../types";
+
+import type { SelectionBoxElement, SelectionUI } from "@/entrypoints/content/dom/selectionBox";
+import type { IntentionalAnyForValidation } from "../types";
+
+/**
+ * Creates a detached-ready or mounted `SelectionUI` structure mirroring `ensureSelectionUI()`
+ * for unit tests that mock `getSelectionUI()`.
+ *
+ * @returns {SelectionUI} The created SelectionUI handles.
+ */
+export function createTestSelectionUI(): SelectionUI {
+	const host = document.createElement(CUSTOM_TAG_LINKCLUMP);
+	const root = host.attachShadow({ mode: "closed" });
+	const stage = document.createElement("div");
+	stage.className = "selection-stage";
+	stage.setAttribute("popover", "manual");
+
+	const box: SelectionBoxElement = Object.assign(document.createElement("span"), {
+		className: "selection-box",
+		x: 0,
+		y: 0,
+		x1: 0,
+		x2: 0,
+		y1: 0,
+		y2: 0
+	});
+	const countLabel = document.createElement("span");
+	countLabel.className = "count-label";
+
+	stage.appendChild(box);
+	stage.appendChild(countLabel);
+	root.appendChild(stage);
+	document.body.append(host);
+
+	return { host, root, stage, box, countLabel };
+}
 
 /**
  * Resets every `window.*` global used by the content script to a neutral "idle" state:
- * no selection, no keys, no timers, empty settings, and a fresh box, counter label and container in the DOM.
+ * no selection, no keys, no timers, empty settings, and a fresh SelectionUI in the DOM
+ * for tests that mock `selectionBox` handles.
  *
- * @returns The created container, box and counter label.
+ * @returns {SelectionUI} The created SelectionUI handles.
  */
-export function resetContentWindow() {
+export function resetContentWindow(): SelectionUI {
 	document.body.innerHTML = "";
 	document.body.style.userSelect = "";
-
-	const linkclump = document.createElement(CUSTOM_TAG_LINKCLUMP);
-	const box = Object.assign(document.createElement("span"), { x: 0, y: 0, x1: 0, x2: 0, y1: 0, y2: 0 });
-	const countLabel = document.createElement("span");
-	document.body.append(linkclump);
 
 	window.os = OS_WIN;
 	window.settings = {} as IntentionalAnyForValidation;
@@ -41,9 +72,6 @@ export function resetContentWindow() {
 	window.timer = 0;
 	window.scroll_id = 0;
 	window.links = [];
-	window.linkclump = linkclump;
-	window.box = box;
-	window.count_label = countLabel;
 
-	return { linkclump, box, countLabel };
+	return createTestSelectionUI();
 }

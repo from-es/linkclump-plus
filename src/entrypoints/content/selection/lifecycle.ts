@@ -14,7 +14,7 @@ import {
 	MOUSEUP_BOUNCE_TIMEOUT_MS,
 	SCROLL_DETECT_INTERVAL_MS
 } from "@/assets/js/constants/timing";
-import { Z_INDEX_BASE, DRAG_THRESHOLD_MIN_PX } from "@/assets/js/constants/ui";
+import { DRAG_THRESHOLD_MIN_PX } from "@/assets/js/constants/ui";
 import {
 	SMART_SELECT_ON,
 	FILTER_EXCLUDE_LINKS,
@@ -22,9 +22,10 @@ import {
 } from "@/assets/js/constants/action";
 
 import { isTrustedEvent } from "../utils/isTrustedEvent";
-import { getXY, updateBox } from "../dom/selectionBox";
+import { ensureSelectionUI, getSelectionUI, getXY, teardownSelectionUI, updateBox } from "../dom/selectionBox";
+import { applyActionStyle } from "../dom/applyActionStyle";
 import { cancelTouchHold } from "../touch/touchHold";
-import { allowSelection } from "../matching/allowSelection";
+import { allowSelection, getMatchedSetting } from "../matching/allowSelection";
 
 import type { LinkItem } from "@/assets/js/types/Content";
 import type { ActivateMessage } from "@/assets/js/types/Messages";
@@ -93,8 +94,13 @@ export function pointermove(event: PointerEvent): void {
 	}
 
 	preventEscalation(event);
-	if (allowSelection(event) || window.scroll_bug_ignore) {
+	const prevSetting = window.setting;
+	const matched = allowSelection(event);
+	if (matched || window.scroll_bug_ignore) {
 		window.scroll_bug_ignore = false;
+		if (matched && window.setting !== prevSetting) {
+			applyActionStyle(getMatchedSetting());
+		}
 		updateBox(event.pageX, event.pageY);
 
 		// while detect keeps on calling false then recall the method
@@ -187,7 +193,9 @@ export function pointerup(event: PointerEvent): void {
 		suppressNextClick();
 
 		// all the detection of the pointer to bounce
-		if (allowSelection(event) && window.timer === 0) {
+		const matched = allowSelection(event);
+		if (matched && window.timer === 0) {
+			applyActionStyle(getMatchedSetting());
 			window.timer = setTimeout(function () {
 				updateBox(event.pageX, event.pageY);
 
@@ -210,37 +218,16 @@ export function pointerup(event: PointerEvent): void {
 }
 
 /**
- * Hides and resets the selection box and counter, removes every per-link highlight box
- * from the page, and clears all of the "a selection is in progress" state on `window`
- * (box_on, smart_select, mouse_button, pointer_type, touch_active, and any pending touch
- * hold). Deliberately leaves `window.key_pressed` untouched - see the inline comment on
- * that line for why. Called both from stop() and, defensively, from startSelection() if a
- * previous selection was somehow left stuck active.
+ * Resets all of the "a selection is in progress" state on `window` (box_on, smart_select,
+ * mouse_button, pointer_type, touch_active, links, and any pending touch hold). Deliberately
+ * leaves `window.key_pressed` untouched - see the inline comment on that line for why.
+ * Does NOT touch the selection UI itself - that is teardownSelectionUI()'s job (dom/selectionBox.ts),
+ * called unconditionally from stop() right after this function.
  *
  * @returns {void}
  */
 export function cleanUp(): void {
-	// remove the box
-	if (window.box) {
-		window.box.style.borderWidth = "0px";
-		window.box.style.top = "";
-		window.box.style.left = "";
-		window.box.style.width = "";
-		window.box.style.height = "";
-		window.box.style.visibility = "hidden";
-	}
-	if (window.count_label) {
-		window.count_label.style.visibility = "hidden";
-	}
 	window.box_on = false;
-
-	// remove the link boxes
-	for (const link of window.links) {
-		if (link.box !== null) {
-			(window.linkclump).removeChild(link.box);
-			link.box = null;
-		}
-	}
 	window.links = [];
 
 	// wipe clean the smart select
@@ -275,6 +262,10 @@ export function cleanUp(): void {
  */
 export function startSelection(event: PointerEvent, startX: number, startY: number): boolean {
 	if (allowSelection(event)) {
+		if (window.timer === 0 && !document.body) {
+			return false;
+		}
+
 		if (event.target instanceof Element && typeof event.target.setPointerCapture === "function") {
 			try {
 				// Keep pointer capture: without it, (1) releasing a selection over an iframe
@@ -299,20 +290,29 @@ export function startSelection(event: PointerEvent, startX: number, startY: numb
 		if (window.timer !== 0) {
 			clearTimeout(window.timer);
 			window.timer = 0;
+			applyActionStyle(getMatchedSetting());
 
 			// keep menu off for non-Linux OS
 			if (window.os !== OS_LINUX) {
 				window.stop_menu = true;
 			}
 		} else {
-			// clean up any mistakes
+			// clean up any mistakes left over from a previous selection, and rebuild the UI from
+			// scratch even if a previous attempt was left open before crossing the drag threshold
 			if (window.box_on) {
 				cleanUp();
 			}
+			teardownSelectionUI();
+
+			const ui = ensureSelectionUI();
+			if (!ui) {
+				return false;
+			}
+			applyActionStyle(getMatchedSetting());
 
 			// update position
-			window.box.x = startX;
-			window.box.y = startY;
+			ui.box.x = startX;
+			ui.box.y = startY;
 			updateBox(startX, startY);
 
 			// setup pointer move and pointer up
@@ -342,6 +342,11 @@ export function startSelection(event: PointerEvent, startX: number, startY: numb
  * @returns {void}
  */
 export function start(): void {
+	const ui = getSelectionUI();
+	if (!ui) {
+		return;
+	}
+
 	const selectedAction = window.settings[window.setting];
 
 	if (selectedAction === undefined) {
@@ -365,8 +370,8 @@ export function start(): void {
 	document.body.style.userSelect = "none";
 
 	// turn on the box
-	window.box.style.visibility = "visible";
-	window.count_label.style.visibility = "visible";
+	ui.box.style.visibility = "visible";
+	ui.countLabel.style.visibility = "visible";
 
 	// find all links (find them each time as they could have moved)
 	const page_links: ArrayLike<HTMLAnchorElement | HTMLAreaElement> = filterIsInvalid ? [] : document.links;
@@ -484,6 +489,8 @@ export function stop(): void {
 		cleanUp();
 	}
 
+	teardownSelectionUI();
+
 	// turn on menu for linux
 	if (window.os === OS_LINUX && window.settings[window.setting]?.key !== window.key_pressed) {
 		window.stop_menu = false;
@@ -502,7 +509,11 @@ export function stop(): void {
  * @returns {void}
  */
 export function scroll(): void {
+	const prevSetting = window.setting;
 	if (allowSelection()) {
+		if (window.setting !== prevSetting) {
+			applyActionStyle(getMatchedSetting());
+		}
 		const y = window.mouse_y - window.scrollY;
 		const win_height = window.innerHeight;
 
@@ -571,11 +582,16 @@ export function scroll(): void {
  *   immediately re-run detect() at the same coordinates; otherwise true.
  */
 export function detect(x: number, y: number, open: boolean): boolean {
+	const ui = getSelectionUI();
+	if (!ui) {
+		return true;
+	}
+
 	window.mouse_x = x;
 	window.mouse_y = y;
 
 	if (!window.box_on) {
-		if (window.box.x2 - window.box.x1 < DRAG_THRESHOLD_MIN_PX && window.box.y2 - window.box.y1 < DRAG_THRESHOLD_MIN_PX) {
+		if (ui.box.x2 - ui.box.x1 < DRAG_THRESHOLD_MIN_PX && ui.box.y2 - ui.box.y1 < DRAG_THRESHOLD_MIN_PX) {
 			return true;
 		} else {
 			start();
@@ -594,10 +610,10 @@ export function detect(x: number, y: number, open: boolean): boolean {
 		if (
 			(!window.smart_select || link.important)
 			&& !(
-				link.x1 > window.box.x2
-				|| link.x2 < window.box.x1
-				|| link.y1 > window.box.y2
-				|| link.y2 < window.box.y1
+				link.x1 > ui.box.x2
+				|| link.x2 < ui.box.x1
+				|| link.y1 > ui.box.y2
+				|| link.y2 < ui.box.y1
 			)
 		) {
 			if (open) {
@@ -621,17 +637,13 @@ export function detect(x: number, y: number, open: boolean): boolean {
 
 			if (link.box === null) {
 				const link_box = document.createElement("span");
-				link_box.className = "linkclump-link";
-				link_box.style.margin = "0px auto";
-				link_box.style.border = "1px solid red";
-				link_box.style.position = "absolute";
+				link_box.className = "link-highlight";
 				link_box.style.width = link.width + "px";
 				link_box.style.height = link.height + "px";
 				link_box.style.top = link.y1 + "px";
 				link_box.style.left = link.x1 + "px";
-				link_box.style.zIndex = (Z_INDEX_BASE - 1).toString();
 
-				(window.linkclump).appendChild(link_box);
+				ui.stage.appendChild(link_box);
 				link.box = link_box;
 			} else {
 				link.box.style.visibility = "visible";
@@ -651,7 +663,7 @@ export function detect(x: number, y: number, open: boolean): boolean {
 		return false;
 	}
 
-	window.count_label.innerText = count_tabs.size.toString();
+	ui.countLabel.innerText = count_tabs.size.toString();
 
 	if (open_tabs.length > 0) {
 		safeAsync(

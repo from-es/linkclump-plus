@@ -1,8 +1,9 @@
 /**
  * Content script lifecycle Tests
  *
- * Verifies that applySettings enables or disables the content script (custom elements in the DOM)
- * depending on the blocklist, including dynamic changes without a page reload.
+ * Verifies that applySettings enables or disables the content script (event listeners only,
+ * with no eager DOM insertion) depending on the blocklist, including dynamic changes without
+ * a page reload, and that invalidation tears down any active selection UI.
  *
  * @file
  * @see {@link vitest.config.ts} - Global settings
@@ -15,6 +16,7 @@
 
 import { describe, afterEach, beforeEach, expect, it, vi } from "vitest";
 import { applySettings, initContentScriptContext } from "@/entrypoints/content/settings/applySettings";
+import { ensureSelectionUI, getSelectionUI, teardownSelectionUI } from "@/entrypoints/content/dom/selectionBox";
 import { CUSTOM_TAG_LINKCLUMP } from "@/assets/js/constants/ui";
 import type { ContentScriptContext } from "wxt/utils/content-script-context";
 import type { Settings } from "@/assets/js/types/Settings";
@@ -32,43 +34,35 @@ interface StepsInput {
 	readonly steps: readonly ApplicableSettings[];
 }
 
-// A partial action object is enough: only the blocklist decides whether the content script is enabled.
 const ACTIVE_ACTIONS: ApplicableSettings["actions"] = { 101: {} as IntentionalAnyForValidation };
 
 const testData = {
-	// Expected: whether the custom element exists in the DOM after each step
+	// Expected: whether the custom element exists in the DOM after each step (always false on idle applySettings)
 	presenceCases: [
 		{
-			name: "should enable content script and append custom elements to DOM when not blocked",
+			name: "should not insert custom elements into DOM on applySettings when not blocked (lazy creation)",
 			input: { steps: [ { actions: ACTIVE_ACTIONS, blocked: [ "other-domain\\.com" ] } ] },
-			expected: [ true ]
+			expected: [ false ]
 		},
 		{
-			name: "should disable content script and remove DOM elements when settings update to match blocklist",
+			name: "should keep DOM clean across blocklist updates without page reload",
 			input: {
 				steps: [
 					{ actions: ACTIVE_ACTIONS, blocked: [] },
 					{ actions: ACTIVE_ACTIONS, blocked: [ "example\\.com" ] }
 				]
 			},
-			expected: [ true, false ]
+			expected: [ false, false ]
 		},
 		{
-			name: "should re-enable dynamically when blocklist rule is removed without page reload",
+			name: "should re-enable dynamically when blocklist rule is removed without eagerly inserting DOM",
 			input: {
 				steps: [
 					{ actions: {}, blocked: [ "example\\.com" ] },
 					{ actions: {}, blocked: [] }
 				]
 			},
-			expected: [ false, true ]
-		}
-	],
-	globalHandleCases: [
-		{
-			name: "should expose linkclump, box and count_label on window when enabled",
-			input: { steps: [ { actions: ACTIVE_ACTIONS, blocked: [ "other-domain\\.com" ] } ] },
-			expected: { linkclumpIsElement: true, boxDefined: true, countLabelDefined: true }
+			expected: [ false, false ]
 		}
 	]
 } as const satisfies Record<string, readonly TestCase<StepsInput>[]>;
@@ -79,14 +73,14 @@ const testData = {
 
 describe("Content script lifecycle and blocklist coordination", () => {
 	beforeEach(() => {
-		// Arrange: Empty DOM and silenced blocklist logging
 		document.body.innerHTML = "";
 		vi.spyOn(console, "info").mockImplementation(() => {});
+		vi.spyOn(console, "warn").mockImplementation(() => {});
 	});
 
 	afterEach(() => {
-		// Cleanup: Disable the content script by applying a blocking setting, then restore the environment
 		applySettings({ actions: {}, blocked: [ ".*" ] });
+		teardownSelectionUI();
 		document.body.innerHTML = "";
 		vi.restoreAllMocks();
 	});
@@ -101,21 +95,26 @@ describe("Content script lifecycle and blocklist coordination", () => {
 		});
 	});
 
-	describe("Global handles", () => {
-		TestRunner.success(testData.globalHandleCases, undefined, ({ steps }: StepsInput) => {
-			steps.forEach((settings) => applySettings(settings));
+	describe("Selection UI handles", () => {
+		it("should expose host, root, stage, box and countLabel via getSelectionUI() once created", () => {
+			applySettings({ actions: ACTIVE_ACTIONS, blocked: [ "other-domain\\.com" ] });
+			expect(getSelectionUI()).toBeNull();
+
+			const ui = ensureSelectionUI();
 			const el = document.querySelector(CUSTOM_TAG_LINKCLUMP);
 
-			return {
-				linkclumpIsElement: el !== null && window.linkclump === el,
-				boxDefined: window.box !== undefined,
-				countLabelDefined: window.count_label !== undefined
-			};
+			expect(ui).not.toBeNull();
+			expect(el).not.toBeNull();
+			expect(ui?.host).toBe(el);
+			expect(ui?.box).toBeDefined();
+			expect(ui?.countLabel).toBeDefined();
+			expect(ui?.stage).toBeDefined();
+			expect(ui?.root).toBeDefined();
 		});
 	});
 
 	describe("Context invalidation", () => {
-		it("should disable content script and remove DOM elements when context is invalidated", () => {
+		it("should disable content script and remove active selection UI when context is invalidated", () => {
 			let invalidationCallback: (() => void) | undefined;
 			const mockCtx = {
 				isInvalid: false,
@@ -126,11 +125,12 @@ describe("Content script lifecycle and blocklist coordination", () => {
 
 			initContentScriptContext(mockCtx);
 			applySettings({ actions: ACTIVE_ACTIONS, blocked: [] });
+			ensureSelectionUI();
 			expect(document.querySelector(CUSTOM_TAG_LINKCLUMP)).not.toBeNull();
 
-			// Trigger invalidation callback
 			invalidationCallback?.();
 			expect(document.querySelector(CUSTOM_TAG_LINKCLUMP)).toBeNull();
+			expect(getSelectionUI()).toBeNull();
 		});
 	});
 });

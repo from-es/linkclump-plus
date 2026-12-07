@@ -12,12 +12,13 @@
  * @see {@link tests/shared/types/validation.ts} - Standard type for validation tests
  */
 
-import { describe, afterEach, beforeEach, vi } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import {
 	allowSelection,
 	computeStopMenuOnPointerDown,
 	findMatchingMouseKeySetting,
 	findTouchSettingId,
+	getMatchedSetting,
 	isMacCtrlLeftClickEmulated,
 	isMouseKeyMatch,
 	type RawPointerState
@@ -45,10 +46,6 @@ interface MatchInput {
 	readonly touchActive?: boolean;
 	/** Modifier flags of the PointerEvent passed to allowSelection (omitted = no event). */
 	readonly event?: { readonly metaKey?: boolean, readonly ctrlKey?: boolean, readonly shiftKey?: boolean, readonly altKey?: boolean };
-}
-
-interface StyleInput {
-	readonly setting: SettingLike;
 }
 
 const LEFT_SHIFT: SettingsLike = { 101: { mouse: MOUSE_BUTTON_LEFT, key: KEY_CODE_SHIFT } };
@@ -97,56 +94,6 @@ const testData = {
 		{ name: "should not override a key that is already tracked", input: { settings: LEFT_SHIFT, os: OS_WIN, mouseButton: MOUSE_BUTTON_LEFT, keyPressed: KEY_CODE_CTRL, event: { shiftKey: true } }, expected: { matched: false, setting: 0 } },
 		{ name: "should prefer Meta over other modifiers", input: { settings: { 101: { mouse: MOUSE_BUTTON_LEFT, key: KEY_CODE_META } }, os: OS_MAC, mouseButton: MOUSE_BUTTON_LEFT, keyPressed: 0, event: { metaKey: true, ctrlKey: true, shiftKey: true } }, expected: { matched: true, setting: 101 } }
 	],
-	stylingCases: [
-		{
-			name: "should apply the action color to the box border and invert the counter when samebgcolorasbox is true",
-			input: { setting: { mouse: 0, key: 16, color: "#ff0000", options: { samebgcolorasbox: true, fontsizeofcounter: 20, fontweightofcounter: 700 } } },
-			expected: {
-				border: "2px dotted rgb(255, 0, 0)", color: "white", borderColor: "white", backgroundColor: "rgb(255, 0, 0)",
-				fontSize: "20px", lineHeight: "20px", padding: "10px", borderWidth: "5px", borderRadius: "10px", fontWeight: "700", warnings: 0
-			}
-		},
-		{
-			name: "should make the counter transparent when samebgcolorasbox is false",
-			input: { setting: { mouse: 0, key: 16, color: "#00ff00", options: { samebgcolorasbox: false, fontsizeofcounter: 16, fontweightofcounter: 400 } } },
-			expected: {
-				border: "2px dotted rgb(0, 255, 0)", color: "black", borderColor: "transparent", backgroundColor: "transparent",
-				fontSize: "16px", lineHeight: "16px", padding: "8px", borderWidth: "4px", borderRadius: "8px", fontWeight: "400", warnings: 0
-			}
-		},
-		{
-			name: "should warn and leave the font size unchanged when fontsizeofcounter is invalid",
-			input: { setting: { mouse: 0, key: 16, color: "red", options: { samebgcolorasbox: false, fontsizeofcounter: "big", fontweightofcounter: 400 } } },
-			expected: {
-				border: "2px dotted red", color: "black", borderColor: "transparent", backgroundColor: "transparent",
-				fontSize: "", lineHeight: "", padding: "", borderWidth: "", borderRadius: "", fontWeight: "400", warnings: 1
-			}
-		},
-		{
-			name: "should warn and leave the font weight unchanged when fontweightofcounter is out of range",
-			input: { setting: { mouse: 0, key: 16, color: "red", options: { samebgcolorasbox: false, fontsizeofcounter: 16, fontweightofcounter: 5000 } } },
-			expected: {
-				border: "2px dotted red", color: "black", borderColor: "transparent", backgroundColor: "transparent",
-				fontSize: "16px", lineHeight: "16px", padding: "8px", borderWidth: "4px", borderRadius: "8px", fontWeight: "", warnings: 1
-			}
-		},
-		{
-			name: "should fall back to red for the border when the action has no color",
-			input: { setting: { mouse: 0, key: 16, options: { fontsizeofcounter: 16, fontweightofcounter: 400 } } },
-			expected: {
-				border: "2px dotted red", color: "", borderColor: "", backgroundColor: "",
-				fontSize: "16px", lineHeight: "16px", padding: "8px", borderWidth: "4px", borderRadius: "8px", fontWeight: "400", warnings: 0
-			}
-		},
-		{
-			name: "should not warn when counter font options are omitted",
-			input: { setting: { mouse: 0, key: 16, options: {} } },
-			expected: {
-				border: "2px dotted red", color: "", borderColor: "", backgroundColor: "",
-				fontSize: "", lineHeight: "", padding: "", borderWidth: "", borderRadius: "", fontWeight: "", warnings: 0
-			}
-		}
-	],
 	stopMenuCases: [
 		{ name: "should return null for touch input", input: { state: { os: OS_MAC, mouseButton: 0, ctrlKey: false, keyPressed: 0, pointerType: "touch" }, matching: null }, expected: null },
 		{ name: "should return null on Linux (owned by keydown/keyup)", input: { state: { os: OS_LINUX, mouseButton: 2, ctrlKey: false, keyPressed: KEY_CODE_CTRL, pointerType: "mouse" }, matching: { mouse: 2, key: KEY_CODE_CTRL } }, expected: null },
@@ -190,7 +137,6 @@ function setSettings(settings: SettingsLike): void {
 
 describe("allowSelection", () => {
 	beforeEach(() => {
-		// Arrange: Neutral pointer state, no box (styling is only applied when a box exists)
 		vi.clearAllMocks();
 		vi.spyOn(console, "warn").mockImplementation(() => {});
 		window.os = OS_WIN;
@@ -199,7 +145,6 @@ describe("allowSelection", () => {
 		window.pointer_type = "mouse";
 		window.touch_active = false;
 		window.setting = 0;
-		window.box = null as IntentionalAnyForValidation;
 		setSettings({});
 	});
 
@@ -242,33 +187,14 @@ describe("allowSelection", () => {
 		TestRunner.success(testData.eventSyncCases, undefined, match);
 	});
 
-	describe("Box and counter styling", () => {
-		TestRunner.success(testData.stylingCases, undefined, ({ setting }: StyleInput) => {
-			const box = document.createElement("div");
-			const countLabel = document.createElement("div");
-			window.box = box as IntentionalAnyForValidation;
-			window.count_label = countLabel;
-			setSettings({ 101: setting });
-			window.mouse_button = MOUSE_BUTTON_LEFT;
-			window.key_pressed = KEY_CODE_SHIFT;
+	describe("getMatchedSetting", () => {
+		it("returns the setting for window.setting or undefined when unset", () => {
+			setSettings({ 101: { mouse: 0, key: KEY_CODE_SHIFT } });
+			window.setting = -1;
+			expect(getMatchedSetting()).toBeUndefined();
 
-			allowSelection();
-
-			const style = countLabel.style;
-
-			return {
-				border: box.style.border,
-				color: style.color,
-				borderColor: style.borderColor,
-				backgroundColor: style.backgroundColor,
-				fontSize: style.fontSize,
-				lineHeight: style.lineHeight,
-				padding: style.padding,
-				borderWidth: style.borderWidth,
-				borderRadius: style.borderRadius,
-				fontWeight: style.fontWeight,
-				warnings: vi.mocked(console.warn).mock.calls.length
-			};
+			window.setting = 101;
+			expect(getMatchedSetting()).toEqual({ mouse: 0, key: KEY_CODE_SHIFT });
 		});
 	});
 
