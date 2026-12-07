@@ -1,9 +1,4 @@
 import {
-	createBox,
-	createCountLabel,
-	createCustomElement
-} from "../dom/selectionBox";
-import {
 	blur,
 	keydown,
 	keyup
@@ -15,8 +10,6 @@ import {
 } from "../pointer/pointerEvents";
 import { stop } from "../selection/lifecycle";
 import { isBlockedUrl } from "./blocklist";
-
-import { CUSTOM_TAG_LINKCLUMP } from "@/assets/js/constants/ui";
 
 import type { ContentScriptContext } from "wxt/utils/content-script-context";
 import type { Settings } from "@/assets/js/types/Settings";
@@ -82,8 +75,11 @@ export function applySettings(settings: Pick<Settings, "actions" | "blocked">): 
 }
 
 /**
- * Turns the content script on for this frame: creates the selection box and count label,
- * appends them to the DOM, and registers the always-on event listeners. Does nothing if already enabled.
+ * Turns the content script on for this frame: registers the always-on event listeners only.
+ * No DOM is created here - the selection UI is created lazily by ensureSelectionUI() (see
+ * dom/selectionBox.ts) only once a matching mouse+key combination is actually used, and torn
+ * down again as soon as that selection attempt ends (see lifecycle.ts's stop()). Does nothing
+ * if already enabled.
  *
  * @returns {void}
  */
@@ -94,17 +90,6 @@ function enableContentScript(): void {
 
 	listenerController = new AbortController();
 	const { signal } = listenerController;
-
-	// setting up the box and count label
-	window.linkclump = createCustomElement(CUSTOM_TAG_LINKCLUMP);
-	window.linkclump.style.pointerEvents = "none";
-	window.linkclump.style.touchAction = "none";
-	window.box = createBox();
-	window.count_label = createCountLabel();
-
-	(window.linkclump).appendChild(window.box);
-	(window.linkclump).appendChild(window.count_label);
-	(document.body).appendChild(window.linkclump);
 
 	// add event listeners (all of them are removed at once through the signal in disableContentScript())
 	window.addEventListener("pointerdown", guarded(pointerdown), { capture: true, signal });
@@ -117,9 +102,9 @@ function enableContentScript(): void {
 }
 
 /**
- * Turns the content script off for this frame: removes the always-on event listeners,
- * ends any selection in progress, resets state, and removes the selection box from the page.
- * Does nothing if already disabled.
+ * Turns the content script off for this frame: removes the always-on event listeners and ends
+ * any selection in progress. stop() (see lifecycle.ts) unconditionally tears down the selection
+ * UI if it exists. Does nothing if already disabled.
  *
  * @returns {void}
  */
@@ -131,11 +116,7 @@ function disableContentScript(): void {
 	listenerController.abort();
 	listenerController = null;
 
-	// end a selection in progress; this has to run before the box element is removed because
-	// it also removes the link boxes from it
 	stop();
 	window.key_pressed = 0;
 	window.stop_menu = false;
-
-	window.linkclump.remove();
 }
