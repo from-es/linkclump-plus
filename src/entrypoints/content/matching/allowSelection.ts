@@ -14,21 +14,17 @@ import {
 	KEY_CODE_ALT,
 	KEY_CODE_META
 } from "@/assets/js/constants/keyboard";
-import {
-	COUNTER_FONT_SIZE_MIN,
-	COUNTER_FONT_SIZE_MAX,
-	COUNTER_FONT_WEIGHT_MIN,
-	COUNTER_FONT_WEIGHT_MAX
-} from "@/assets/js/constants/ui";
+
+import type { ActionSetting } from "@/assets/js/types/Settings";
 
 // ---------------------------------------------------------------------------
 // allowSelection / findTouchSettingId
 //
-// Called from pointermove / pointerup / scroll / startSelection. Besides matching the
-// current mouse+key against the configured settings, allowSelection() also applies the
-// matched setting's box/counter styling as a side effect. The pure, side-effect-free
-// matching functions further down this file (isMouseKeyMatch, computeStopMenuOnPointerDown,
-// etc.) are a separate, narrower-purpose set of helpers and do not replace this one.
+// Called from pointermove / pointerup / scroll / startSelection. allowSelection() is a
+// pure matching function: it only decides whether the current mouse+key combination matches
+// a configured Action and, if so, updates window.setting. It touches no DOM. Callers that
+// need the matched Action's visual style applied call dom/applyActionStyle.ts's
+// applyActionStyle() themselves (see lifecycle.ts), after ensuring the selection UI exists.
 // ---------------------------------------------------------------------------
 
 /**
@@ -57,8 +53,18 @@ export function findTouchSettingId(): string | undefined {
 }
 
 /**
+ * Returns the currently matched Action's settings (`window.settings[window.setting]`), or
+ * undefined if no Action is matched yet or the index is out of range.
+ *
+ * @returns {ActionSetting | undefined}
+ */
+export function getMatchedSetting(): ActionSetting | undefined {
+	return window.settings[window.setting];
+}
+
+/**
  * Checks whether the current mouse button + held key matches one of the configured
- * Actions, and if so, selects it (`window.setting`) and applies its box/counter styling.
+ * Actions, and if so, selects it (`window.setting`). Touches no DOM.
  * When called with a PointerEvent, first re-syncs `window.key_pressed` from the event's
  * own modifier flags (metaKey/ctrlKey/shiftKey/altKey), since a key held from before this
  * pointer interaction began would otherwise not be reflected in `window.key_pressed` yet.
@@ -66,7 +72,7 @@ export function findTouchSettingId(): string | undefined {
  * findTouchSettingId() picks, even though touch can't literally hold a key down.
  *
  * @param {PointerEvent} [event] - The pointer event to re-sync modifier keys from, if any.
- * @returns {boolean} True if a matching setting was found (and applied), false otherwise.
+ * @returns {boolean} True if a matching setting was found, false otherwise.
  */
 export function allowSelection(event?: PointerEvent): boolean {
 	if (event) {
@@ -116,43 +122,6 @@ export function allowSelection(event?: PointerEvent): boolean {
 		// need to check if key is 0 as key_pressed might not be accurate
 		if (isMouseMatch && isKeyMatch) {
 			window.setting = Number.parseInt(i, 10);
-
-			if (window.box !== null) {
-				// box
-				window.box.style.border = "2px dotted " + (setting?.color ?? "red");
-
-				// counter
-				if ((setting?.color && typeof setting.color === "string") && (setting?.options && Object.hasOwn(setting.options, "samebgcolorasbox") && typeof setting.options.samebgcolorasbox === "boolean")) {
-					if (setting.options.samebgcolorasbox === true) {
-						window.count_label.style.color = "white";
-						window.count_label.style.borderColor = "white";
-						window.count_label.style.backgroundColor = setting.color.toString();
-					} else {
-						window.count_label.style.color = "black";
-						window.count_label.style.borderColor = "transparent";
-						window.count_label.style.backgroundColor = "transparent";
-					}
-				}
-				const size = setting?.options?.fontsizeofcounter;
-				if (typeof size === "number" && (COUNTER_FONT_SIZE_MIN <= size && size <= COUNTER_FONT_SIZE_MAX)) {
-					const base = size;
-
-					window.count_label.style.fontSize = `${base * 1}px`;
-					window.count_label.style.lineHeight = `${base * 1}px`;
-
-					window.count_label.style.padding = `${base * 0.50}px`;
-					window.count_label.style.borderWidth = `${base * 0.25}px`;
-					window.count_label.style.borderRadius = `${base * 0.50}px`;
-				} else if (size !== undefined) {
-					console.warn(`Invalid fontsizeofcounter value (expected number between ${COUNTER_FONT_SIZE_MIN} and ${COUNTER_FONT_SIZE_MAX}):`, size);
-				}
-				const weight = setting?.options?.fontweightofcounter;
-				if (typeof weight === "number" && (COUNTER_FONT_WEIGHT_MIN <= weight && weight <= COUNTER_FONT_WEIGHT_MAX)) {
-					window.count_label.style.fontWeight = weight.toString();
-				} else if (weight !== undefined) {
-					console.warn(`Invalid fontweightofcounter value (expected number between ${COUNTER_FONT_WEIGHT_MIN} and ${COUNTER_FONT_WEIGHT_MAX}):`, weight);
-				}
-			}
 
 			return true;
 		}
