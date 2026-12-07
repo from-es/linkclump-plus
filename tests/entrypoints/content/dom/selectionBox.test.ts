@@ -20,11 +20,16 @@ import {
 	createBox,
 	createCountLabel,
 	createCustomElement,
+	ensureSelectionUI,
+	getSelectionUI,
 	getXY,
+	isSelectionUIMounted,
+	teardownSelectionUI,
 	updateBox,
 	updateDocumentDimensions
 } from "@/entrypoints/content/dom/selectionBox";
-import { Z_INDEX_BASE } from "@/assets/js/constants/ui";
+import { SHADOW_STYLES } from "@/entrypoints/content/dom/shadowStyles";
+import { CUSTOM_TAG_LINKCLUMP } from "@/assets/js/constants/ui";
 import { TestRunner, type TestCase } from "../../../shared/support/TestRunner";
 import { type IntentionalAnyForValidation } from "../../../shared/types";
 
@@ -88,38 +93,19 @@ const testData = {
 	],
 	boxCases: [
 		{
-			name: "should create a hidden, absolutely positioned, non-interactive box using the selected action color",
-			input: { settings: { 101: { color: "#ff0000" } }, setting: 101 },
+			name: "should create a selection-box span with zeroed coordinates",
+			input: undefined,
 			expected: {
-				tag: "SPAN", border: "0px dotted rgb(255, 0, 0)", position: "absolute", zIndex: String(Z_INDEX_BASE - 1), visibility: "hidden",
-				pointerEvents: "none", touchAction: "none", margin: "0px auto", coordinates: [ 0, 0, 0, 0, 0, 0 ]
-			}
-		},
-		{
-			name: "should fall back to a red border when the selected action has no color",
-			input: { settings: { 101: {} }, setting: 101 },
-			expected: {
-				tag: "SPAN", border: "0px dotted red", position: "absolute", zIndex: String(Z_INDEX_BASE - 1), visibility: "hidden",
-				pointerEvents: "none", touchAction: "none", margin: "0px auto", coordinates: [ 0, 0, 0, 0, 0, 0 ]
-			}
-		},
-		{
-			name: "should fall back to a red border when the selected action does not exist",
-			input: { settings: {}, setting: 999 },
-			expected: {
-				tag: "SPAN", border: "0px dotted red", position: "absolute", zIndex: String(Z_INDEX_BASE - 1), visibility: "hidden",
-				pointerEvents: "none", touchAction: "none", margin: "0px auto", coordinates: [ 0, 0, 0, 0, 0, 0 ]
+				tag: "SPAN", className: "selection-box", coordinates: [ 0, 0, 0, 0, 0, 0 ]
 			}
 		}
 	],
 	countLabelCases: [
 		{
-			name: "should create a hidden inline-block counter with the default font size and weight",
+			name: "should create a count-label span",
 			input: undefined,
 			expected: {
-				tag: "SPAN", zIndex: String(Z_INDEX_BASE), display: "inline-block", visibility: "hidden", pointerEvents: "none", userSelect: "none",
-				position: "absolute", top: "0px", left: "0px", fontSize: "16px", lineHeight: "16px", fontWeight: "400",
-				color: "black", backgroundColor: "transparent", padding: "8px", borderRadius: "8px"
+				tag: "SPAN", className: "count-label"
 			}
 		}
 	],
@@ -226,9 +212,11 @@ function defineLayout(target: object, key: string, value: unknown): void {
 describe("selectionBox", () => {
 	beforeEach(() => {
 		document.body.innerHTML = "";
+		vi.spyOn(console, "warn").mockImplementation(() => {});
 	});
 
 	afterEach(() => {
+		teardownSelectionUI();
 		vi.restoreAllMocks();
 		vi.unstubAllGlobals();
 		for (const key of [ "clientWidth", "clientHeight", "scrollWidth", "scrollHeight", "offsetWidth", "offsetHeight" ]) {
@@ -236,6 +224,8 @@ describe("selectionBox", () => {
 			Reflect.deleteProperty(document.body, key);
 		}
 		Reflect.deleteProperty(window, "innerWidth");
+		Reflect.deleteProperty(window, "scrollX");
+		Reflect.deleteProperty(window, "scrollY");
 		document.body.innerHTML = "";
 	});
 
@@ -250,23 +240,13 @@ describe("selectionBox", () => {
 	});
 
 	describe("createBox", () => {
-		TestRunner.success(testData.boxCases, undefined, ({ settings, setting }: { settings: object, setting: number }) => {
-			window.settings = settings as IntentionalAnyForValidation;
-			window.setting = setting;
-
+		TestRunner.success(testData.boxCases, undefined, () => {
 			const box = createBox();
 
 			return {
 				tag: box.tagName,
-				border: box.style.border,
-				position: box.style.position,
-				zIndex: box.style.zIndex,
-				visibility: box.style.visibility,
-				pointerEvents: box.style.pointerEvents,
-				touchAction: box.style.touchAction,
-				margin: box.style.margin,
-				coordinates: [ box.x, box.y, box.x1, box.x2, box.y1, box.y2 ],
-				isWindowBox: window.box === box
+				className: box.className,
+				coordinates: [ box.x, box.y, box.x1, box.x2, box.y1, box.y2 ]
 			};
 		}, { matcher: "toMatchObject" });
 	});
@@ -274,25 +254,10 @@ describe("selectionBox", () => {
 	describe("createCountLabel", () => {
 		TestRunner.success(testData.countLabelCases, undefined, () => {
 			const label = createCountLabel();
-			const style = label.style;
 
 			return {
 				tag: label.tagName,
-				zIndex: style.zIndex,
-				display: style.display,
-				visibility: style.visibility,
-				pointerEvents: style.pointerEvents,
-				userSelect: style.userSelect,
-				position: style.position,
-				top: style.top,
-				left: style.left,
-				fontSize: style.fontSize,
-				lineHeight: style.lineHeight,
-				fontWeight: style.fontWeight,
-				color: style.color,
-				backgroundColor: style.backgroundColor,
-				padding: style.padding,
-				borderRadius: style.borderRadius
+				className: label.className
 			};
 		}, { matcher: "toMatchObject" });
 	});
@@ -317,12 +282,11 @@ describe("selectionBox", () => {
 	describe("updateBox", () => {
 		TestRunner.success(testData.updateBoxCases, undefined, ({ anchor, pointer, page, label }: UpdateBoxInput) => {
 			window.settings = {} as IntentionalAnyForValidation;
-			createBox();
-			createCountLabel();
-			window.box.x = anchor.x;
-			window.box.y = anchor.y;
-			defineLayout(window.count_label, "offsetWidth", label.width);
-			defineLayout(window.count_label, "offsetHeight", label.height);
+			const ui = ensureSelectionUI()!;
+			ui.box.x = anchor.x;
+			ui.box.y = anchor.y;
+			defineLayout(ui.countLabel, "offsetWidth", label.width);
+			defineLayout(ui.countLabel, "offsetHeight", label.height);
 			defineLayout(document.documentElement, "clientWidth", page.width);
 			defineLayout(document.documentElement, "clientHeight", page.height);
 			defineLayout(document.body, "clientWidth", 1000 - page.scrollbar);
@@ -331,17 +295,84 @@ describe("selectionBox", () => {
 			updateBox(pointer.x, pointer.y);
 
 			return {
-				x1: window.box.x1,
-				x2: window.box.x2,
-				y1: window.box.y1,
-				y2: window.box.y2,
-				left: window.box.style.left,
-				top: window.box.style.top,
-				width: window.box.style.width,
-				height: window.box.style.height,
-				labelTop: window.count_label.style.top,
-				labelLeft: window.count_label.style.left
+				x1: ui.box.x1,
+				x2: ui.box.x2,
+				y1: ui.box.y1,
+				y2: ui.box.y2,
+				left: ui.box.style.left,
+				top: ui.box.style.top,
+				width: ui.box.style.width,
+				height: ui.box.style.height,
+				labelTop: ui.countLabel.style.top,
+				labelLeft: ui.countLabel.style.left
 			};
+		});
+
+		it("updates stage transform to compensate for window.scrollX and window.scrollY", () => {
+			const ui = ensureSelectionUI()!;
+			defineLayout(document.documentElement, "clientWidth", 1000);
+			defineLayout(document.documentElement, "clientHeight", 2000);
+			defineLayout(document.body, "clientWidth", 1000);
+			defineLayout(window, "innerWidth", 1000);
+
+			defineLayout(window, "scrollX", 25);
+			defineLayout(window, "scrollY", 120);
+			updateBox(50, 150);
+			expect(ui.stage.style.transform).toBe("translate(-25px, -120px)");
+
+			defineLayout(window, "scrollX", 0);
+			defineLayout(window, "scrollY", 300);
+			updateBox(50, 350);
+			expect(ui.stage.style.transform).toBe("translate(0px, -300px)");
+		});
+	});
+
+	describe("ensureSelectionUI / teardownSelectionUI", () => {
+		it("creates closed Shadow DOM host and stage, and removes them cleanly on teardown", () => {
+			expect(isSelectionUIMounted()).toBe(false);
+
+			const ui = ensureSelectionUI()!;
+			expect(ui).not.toBeNull();
+			expect(ui.host.tagName.toLowerCase()).toBe(CUSTOM_TAG_LINKCLUMP);
+			expect(ui.host.shadowRoot).toBeNull();
+			expect(ui.stage.className).toBe("selection-stage");
+			expect(isSelectionUIMounted()).toBe(true);
+			expect(ensureSelectionUI()).toBe(ui);
+
+			teardownSelectionUI();
+			expect(getSelectionUI()).toBeNull();
+			expect(isSelectionUIMounted()).toBe(false);
+			expect(document.querySelector(CUSTOM_TAG_LINKCLUMP)).toBeNull();
+
+			// Idempotent second teardown
+			expect(() => teardownSelectionUI()).not.toThrow();
+		});
+
+		it("removes popover attribute and warns when showPopover() throws", () => {
+			const ui = ensureSelectionUI()!;
+			expect(ui.stage.hasAttribute("popover")).toBe(false);
+			expect(console.warn).toHaveBeenCalled();
+		});
+
+		it("handles SyntaxError from matches(':popover-open') during teardown without throwing", () => {
+			const ui = ensureSelectionUI()!;
+			(ui.stage as unknown as { hidePopover: () => void }).hidePopover = vi.fn();
+			vi.spyOn(ui.stage, "matches").mockImplementation(() => {
+				throw new SyntaxError("Unsupported pseudo-class");
+			});
+
+			expect(() => teardownSelectionUI()).not.toThrow();
+			expect(getSelectionUI()).toBeNull();
+		});
+
+		it("recreates UI if the host was externally removed from the DOM", () => {
+			const first = ensureSelectionUI()!;
+			first.host.remove();
+			expect(isSelectionUIMounted()).toBe(false);
+
+			const second = ensureSelectionUI()!;
+			expect(second).not.toBe(first);
+			expect(isSelectionUIMounted()).toBe(true);
 		});
 	});
 
@@ -398,11 +429,9 @@ describe("selectionBox", () => {
 	});
 
 	describe("Fixed defects", () => {
-		// createCountLabel() sets `fontFamily` so that Arial font family is applied.
-		it("should apply the Arial font family to the counter label", () => {
-			const label = createCountLabel();
-
-			expect(label.style.fontFamily).toContain("Arial");
+		// .count-label in SHADOW_STYLES sets `font-family` so that Arial font family is applied.
+		it("should include the Arial font family in SHADOW_STYLES for .count-label", () => {
+			expect(SHADOW_STYLES).toContain("font-family: Arial, sans-serif;");
 		});
 	});
 });

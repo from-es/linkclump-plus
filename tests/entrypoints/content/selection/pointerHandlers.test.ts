@@ -26,14 +26,15 @@ import { describe, it, afterEach, beforeEach, expect, vi } from "vitest";
 import { browser } from "wxt/browser";
 import { pointercancel, pointermove, pointerout, pointerup, preventEscalation, suppressNextClick, wheel } from "@/entrypoints/content/selection/lifecycle";
 import { allowSelection } from "@/entrypoints/content/matching/allowSelection";
-import { updateBox } from "@/entrypoints/content/dom/selectionBox";
+import { getSelectionUI, updateBox } from "@/entrypoints/content/dom/selectionBox";
 import { CLICK_SUPPRESS_TIMEOUT_MS, MOUSEUP_BOUNCE_TIMEOUT_MS } from "@/assets/js/constants/timing";
 import { resetContentWindow } from "../../../shared/support/contentWindow";
 import { TestRunner, type TestCase } from "../../../shared/support/TestRunner";
 import { type IntentionalAnyForValidation } from "../../../shared/types";
 
-vi.mock("@/entrypoints/content/matching/allowSelection", () => ({ allowSelection: vi.fn() }));
-vi.mock("@/entrypoints/content/dom/selectionBox", () => ({ updateBox: vi.fn(), getXY: vi.fn(() => ({ x: 0, y: 0 })) }));
+vi.mock("@/entrypoints/content/matching/allowSelection", () => ({ allowSelection: vi.fn(), getMatchedSetting: vi.fn() }));
+vi.mock("@/entrypoints/content/dom/selectionBox", () => ({ ensureSelectionUI: vi.fn(), getSelectionUI: vi.fn(), teardownSelectionUI: vi.fn(), updateBox: vi.fn(), getXY: vi.fn(() => ({ x: 0, y: 0 })) }));
+vi.mock("@/entrypoints/content/dom/applyActionStyle", () => ({ applyActionStyle: vi.fn() }));
 vi.mock("@/entrypoints/content/touch/touchHold", () => ({ cancelTouchHold: vi.fn() }));
 
 // =============================================================================
@@ -397,16 +398,17 @@ describe("selection pointer handlers", () => {
 		// When the release point flips smart-select mode (an important link enters the box),
 		// detect() retries and sends the links before stopping.
 		it("should open the selected links even when smart selection toggles at the release point", () => {
+			const ui = resetContentWindow();
+			vi.mocked(getSelectionUI).mockReturnValue(ui);
 			vi.mocked(allowSelection).mockReturnValue(true);
 			window.box_on = true;
 			window.smart_select = false;
 			window.settings = { 0: { action: "tabs" } } as IntentionalAnyForValidation;
-			window.box.x1 = 0;
-			window.box.x2 = 100;
-			window.box.y1 = 0;
-			window.box.y2 = 100;
+			ui.box.x1 = 0;
+			ui.box.x2 = 100;
+			ui.box.y1 = 0;
+			ui.box.y2 = 100;
 			window.links = [ { x1: 10, y1: 10, x2: 20, y2: 20, width: 10, height: 10, box: null, important: true, href: "https://a.example/", innerText: "A" } ] as IntentionalAnyForValidation;
-			window.linkclump = document.createElement("div");
 
 			pointerup(createEvent(true).event);
 			vi.advanceTimersByTime(MOUSEUP_BOUNCE_TIMEOUT_MS);
