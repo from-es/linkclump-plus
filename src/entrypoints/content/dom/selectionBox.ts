@@ -106,6 +106,8 @@ export function updateDocumentDimensions(): { width: number; height: number; scr
 	// measured on the scrolling element, not on <body>: a body with margins or a max-width is narrower than
 	// the viewport for reasons unrelated to the scrollbar, and would stop the box short of the right side.
 	// scrollingElement is <html>, or <body> on quirks mode pages.
+	// Only the corner that follows the pointer is clamped, so a wrong value here affects drags towards the
+	// right and bottom, but not drags that start there.
 	const scrollbarWidth = window.innerWidth - (document.scrollingElement ?? document.documentElement).clientWidth;
 
 	return { width, height, scrollbarWidth };

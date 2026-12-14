@@ -12,5 +12,6 @@ export type LinkItem = LinkElement & {
 	width: number;
 	box: HTMLElement | null;
 	important: boolean;
+	/** One rectangle per line for a link wrapped over several lines, otherwise null or not set. */
 	lines?: Pick<LinkItem, "x1" | "y1" | "x2" | "y2" | "width" | "height">[] | null;
 };
