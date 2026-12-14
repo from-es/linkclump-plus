@@ -28,7 +28,7 @@
 			<div class="note-box">
 				<strong>Transform Support &amp; Architectural Insights:</strong>
 				<ul>
-					<li><strong>Translation (<code>translate</code>):</strong> Supported. Linkclump Plus parses <code>DOMMatrix</code> in <code>getXY()</code> to account for <code>matrix.m41</code> and <code>matrix.m42</code> translation values.</li>
+					<li><strong>Translation (<code>translate</code>):</strong> Supported. Linkclump Plus measures each link with <code>getClientRects()</code>, which includes the effect of transforms.</li>
 					<li><strong>Rotation &amp; Scaling (<code>rotate</code>, <code>scale</code>):</strong> Current specification treats links as axis-aligned bounding rectangles. Rotated non-orthogonal elements may exhibit hit-test variance.</li>
 					<li><strong>Future Architecture Proposal:</strong> Rather than superimposing absolute overlay box elements over transformed geometry, future versions may dynamically attach CSS classes directly to matching link elements and render highlights via CSS <code>outline</code> or <code>box-shadow</code>, seamlessly supporting arbitrary 2D/3D transforms, irregular polygons, and dynamic animations.</li>
 				</ul>
