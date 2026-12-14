@@ -434,6 +434,17 @@ export function start(): void {
 		link.box = null;
 		link.important = Number(selectedAction.options?.smart) === SMART_SELECT_ON && rawLink.parentNode !== null && re3.test(rawLink.parentNode.nodeName);
 
+		// the offset size of a wrapped link spans all of its lines, so keep one rectangle per line
+		const rects = rawLink.querySelector("img") === null ? Array.from(rawLink.getClientRects()) : [];
+		link.lines = rects.length > 1 ? rects.map((rect) => ({
+			x1: rect.left + window.scrollX,
+			y1: rect.top + window.scrollY,
+			x2: rect.right + window.scrollX,
+			y2: rect.bottom + window.scrollY,
+			width: rect.width,
+			height: rect.height
+		})) : null;
+
 		window.links.push(link);
 	}
 
@@ -593,12 +604,12 @@ export function detect(x: number, y: number, open: boolean): boolean {
 	for (const link of window.links) {
 		if (
 			(!window.smart_select || link.important)
-			&& !(
-				link.x1 > window.box.x2
-				|| link.x2 < window.box.x1
-				|| link.y1 > window.box.y2
-				|| link.y2 < window.box.y1
-			)
+			&& (link.lines ?? [ link ]).some((line) => !(
+				line.x1 > window.box.x2
+				|| line.x2 < window.box.x1
+				|| line.y1 > window.box.y2
+				|| line.y2 < window.box.y1
+			))
 		) {
 			if (open) {
 				open_tabs.push({
@@ -621,15 +632,19 @@ export function detect(x: number, y: number, open: boolean): boolean {
 
 			if (link.box === null) {
 				const link_box = document.createElement("span");
-				link_box.className = "linkclump-link";
-				link_box.style.margin = "0px auto";
-				link_box.style.border = "1px solid red";
-				link_box.style.position = "absolute";
-				link_box.style.width = link.width + "px";
-				link_box.style.height = link.height + "px";
-				link_box.style.top = link.y1 + "px";
-				link_box.style.left = link.x1 + "px";
-				link_box.style.zIndex = (Z_INDEX_BASE - 1).toString();
+				for (const line of link.lines ?? [ link ]) {
+					const line_box = document.createElement("span");
+					line_box.className = "linkclump-link";
+					line_box.style.margin = "0px auto";
+					line_box.style.border = "1px solid red";
+					line_box.style.position = "absolute";
+					line_box.style.width = line.width + "px";
+					line_box.style.height = line.height + "px";
+					line_box.style.top = line.y1 + "px";
+					line_box.style.left = line.x1 + "px";
+					line_box.style.zIndex = (Z_INDEX_BASE - 1).toString();
+					link_box.appendChild(line_box);
+				}
 
 				(window.linkclump).appendChild(link_box);
 				link.box = link_box;

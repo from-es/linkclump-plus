@@ -12,4 +12,5 @@ export type LinkItem = LinkElement & {
 	width: number;
 	box: HTMLElement | null;
 	important: boolean;
+	lines?: Pick<LinkItem, "x1" | "y1" | "x2" | "y2" | "width" | "height">[] | null;
 };
