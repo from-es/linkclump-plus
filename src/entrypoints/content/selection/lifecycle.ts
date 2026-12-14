@@ -434,6 +434,23 @@ export function start(): void {
 		link.box = null;
 		link.important = Number(selectedAction.options?.smart) === SMART_SELECT_ON && rawLink.parentNode !== null && re3.test(rawLink.parentNode.nodeName);
 
+		// the offset size of a wrapped link spans all of its lines, so keep one rectangle per line.
+		// Without this the link is treated as one wide box starting on its first line, which misses its
+		// later lines and can reach past the right side of the page.
+		// Links with images keep the single box measured above: a block image inside a link reports
+		// extra empty rectangles. Client rectangles are relative to the viewport, so add the scroll offset.
+		const rects = rawLink.querySelector("img") === null ? Array.from(rawLink.getClientRects()).filter((rect) => rect.width > 0 && rect.height > 0) : [];
+		// Empty rectangles, such as those around a block element inside a link, are not lines and are dropped
+		// first, so a link with fewer than two real lines always keeps the box measured above.
+		link.lines = rects.length > 1 ? rects.map((rect) => ({
+			x1: rect.left + window.scrollX,
+			y1: rect.top + window.scrollY,
+			x2: rect.right + window.scrollX,
+			y2: rect.bottom + window.scrollY,
+			width: rect.width,
+			height: rect.height
+		})) : null;
+
 		window.links.push(link);
 	}
 
@@ -593,12 +610,13 @@ export function detect(x: number, y: number, open: boolean): boolean {
 	for (const link of window.links) {
 		if (
 			(!window.smart_select || link.important)
-			&& !(
-				link.x1 > window.box.x2
-				|| link.x2 < window.box.x1
-				|| link.y1 > window.box.y2
-				|| link.y2 < window.box.y1
-			)
+			// a wrapped link is selected when the box touches any of its lines, others have just their own box
+			&& (link.lines ?? [ link ]).some((line) => !(
+				line.x1 > window.box.x2
+				|| line.x2 < window.box.x1
+				|| line.y1 > window.box.y2
+				|| line.y2 < window.box.y1
+			))
 		) {
 			if (open) {
 				open_tabs.push({
@@ -620,16 +638,23 @@ export function detect(x: number, y: number, open: boolean): boolean {
 			}
 
 			if (link.box === null) {
+				// one container per link, so it can be hidden or removed as a whole, with an outline per line
 				const link_box = document.createElement("span");
-				link_box.className = "linkclump-link";
-				link_box.style.margin = "0px auto";
-				link_box.style.border = "1px solid red";
-				link_box.style.position = "absolute";
-				link_box.style.width = link.width + "px";
-				link_box.style.height = link.height + "px";
-				link_box.style.top = link.y1 + "px";
-				link_box.style.left = link.x1 + "px";
-				link_box.style.zIndex = (Z_INDEX_BASE - 1).toString();
+				// generate no box of its own, so the page's styles for spans can't move the outlines
+				link_box.style.display = "contents";
+				for (const line of link.lines ?? [ link ]) {
+					const line_box = document.createElement("span");
+					line_box.className = "linkclump-link";
+					line_box.style.margin = "0px auto";
+					line_box.style.border = "1px solid red";
+					line_box.style.position = "absolute";
+					line_box.style.width = line.width + "px";
+					line_box.style.height = line.height + "px";
+					line_box.style.top = line.y1 + "px";
+					line_box.style.left = line.x1 + "px";
+					line_box.style.zIndex = (Z_INDEX_BASE - 1).toString();
+					link_box.appendChild(line_box);
+				}
 
 				(window.linkclump).appendChild(link_box);
 				link.box = link_box;

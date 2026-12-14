@@ -103,7 +103,12 @@ export function createCountLabel(): HTMLElement {
 export function updateDocumentDimensions(): { width: number; height: number; scrollbarWidth: number; } {
 	const width = Math.max(document.documentElement.clientWidth, document.body.scrollWidth, document.documentElement.scrollWidth, document.body.offsetWidth, document.documentElement.offsetWidth);
 	const height = Math.max(document.documentElement.clientHeight, document.body.scrollHeight, document.documentElement.scrollHeight, document.body.offsetHeight, document.documentElement.offsetHeight);
-	const scrollbarWidth = window.innerWidth - document.body.clientWidth;
+	// measured on the scrolling element, not on <body>: a body with margins or a max-width is narrower than
+	// the viewport for reasons unrelated to the scrollbar, and would stop the box short of the right side.
+	// scrollingElement is <html>, or <body> on quirks mode pages.
+	// Only the corner that follows the pointer is clamped, so a wrong value here affects drags towards the
+	// right and bottom, but not drags that start there.
+	const scrollbarWidth = window.innerWidth - (document.scrollingElement ?? document.documentElement).clientWidth;
 
 	return { width, height, scrollbarWidth };
 }
@@ -122,8 +127,13 @@ export function updateDocumentDimensions(): { width: number; height: number; scr
 export function updateBox(x: number, y: number): void {
 	const documentDimensions = updateDocumentDimensions();
 
-	x = Math.min(x, documentDimensions.width  - documentDimensions.scrollbarWidth);
-	y = Math.min(y, documentDimensions.height - documentDimensions.scrollbarWidth);
+	// the box's border is drawn outside its width and height, so leave room for it on pages without a
+	// scrollbar. Otherwise dragging to the edge makes the page scrollable.
+	const border = window.box.offsetWidth - window.box.clientWidth;
+	const margin = Math.max(documentDimensions.scrollbarWidth, border);
+
+	x = Math.min(x, documentDimensions.width  - margin);
+	y = Math.min(y, documentDimensions.height - margin);
 
 	if (x > window.box.x) {
 		window.box.x1 = window.box.x;

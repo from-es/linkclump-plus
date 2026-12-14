@@ -50,7 +50,7 @@ interface UpdateBoxInput {
 	readonly anchor: { readonly x: number, readonly y: number };
 	/** Pointer position passed to updateBox. */
 	readonly pointer: { readonly x: number, readonly y: number };
-	/** Page size and scrollbar: width/height = scroll size, scrollbar = innerWidth - body.clientWidth. */
+	/** Page size and scrollbar: width/height = scroll size, scrollbar = innerWidth - documentElement.clientWidth. */
 	readonly page: { readonly width: number, readonly height: number, readonly scrollbar: number };
 	/** Layout size of the counter label. */
 	readonly label: { readonly width: number, readonly height: number };
@@ -126,13 +126,18 @@ const testData = {
 	dimensionCases: [
 		{
 			name: "should use the largest of the client, scroll and offset sizes",
-			input: { clientWidth: 800, clientHeight: 600, bodyScrollWidth: 900, bodyScrollHeight: 3000, docScrollWidth: 1200, docScrollHeight: 2500, bodyOffsetWidth: 700, bodyOffsetHeight: 700, innerWidth: 1000, bodyClientWidth: 985 },
+			input: { clientWidth: 985, clientHeight: 600, bodyScrollWidth: 900, bodyScrollHeight: 3000, docScrollWidth: 1200, docScrollHeight: 2500, bodyOffsetWidth: 700, bodyOffsetHeight: 700, innerWidth: 1000, bodyClientWidth: 985 },
 			expected: { width: 1200, height: 3000, scrollbarWidth: 15 }
 		},
 		{
 			name: "should report a zero scrollbar width when the page has no vertical scrollbar",
 			input: { clientWidth: 800, clientHeight: 600, bodyScrollWidth: 0, bodyScrollHeight: 0, docScrollWidth: 0, docScrollHeight: 0, bodyOffsetWidth: 0, bodyOffsetHeight: 0, innerWidth: 800, bodyClientWidth: 800 },
 			expected: { width: 800, height: 600, scrollbarWidth: 0 }
+		},
+		{
+			name: "should not count a body narrower than the window (max-width, margins) as scrollbar",
+			input: { clientWidth: 2545, clientHeight: 900, bodyScrollWidth: 1600, bodyScrollHeight: 3000, docScrollWidth: 2545, docScrollHeight: 3000, bodyOffsetWidth: 1600, bodyOffsetHeight: 3000, innerWidth: 2560, bodyClientWidth: 1600 },
+			expected: { width: 2545, height: 3000, scrollbarWidth: 15 }
 		}
 	],
 	updateBoxCases: [
@@ -323,9 +328,9 @@ describe("selectionBox", () => {
 			window.box.y = anchor.y;
 			defineLayout(window.count_label, "offsetWidth", label.width);
 			defineLayout(window.count_label, "offsetHeight", label.height);
-			defineLayout(document.documentElement, "clientWidth", page.width);
+			defineLayout(document.documentElement, "clientWidth", 1000 - page.scrollbar);
+			defineLayout(document.documentElement, "scrollWidth", page.width);
 			defineLayout(document.documentElement, "clientHeight", page.height);
-			defineLayout(document.body, "clientWidth", 1000 - page.scrollbar);
 			defineLayout(window, "innerWidth", 1000);
 
 			updateBox(pointer.x, pointer.y);
