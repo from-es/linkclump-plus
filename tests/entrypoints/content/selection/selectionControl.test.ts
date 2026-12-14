@@ -248,17 +248,6 @@ const testData = {
 // =============================================================================
 
 /**
- * Overrides a layout property (a prototype getter in JSDOM) on a single element.
- *
- * @param {object} target - Element to override.
- * @param {string} key - Property name.
- * @param {number} value - Value to return.
- */
-function defineLayout(target: object, key: string, value: number): void {
-	Object.defineProperty(target, key, { configurable: true, value });
-}
-
-/**
  * Builds the anchors described by the specs into the page.
  *
  * @param {readonly LinkSpec[]} specs - Link descriptions.
@@ -275,12 +264,8 @@ function buildLinks(specs: readonly LinkSpec[]): void {
 		if (spec.visibility) {
 			anchor.style.visibility = spec.visibility;
 		}
-		defineLayout(anchor, "offsetWidth", 50);
-		defineLayout(anchor, "offsetHeight", 15);
 		if (spec.image) {
 			const image = document.createElement("img");
-			defineLayout(image, "offsetWidth", 80);
-			defineLayout(image, "offsetHeight", 60);
 			anchor.append(image);
 		}
 		parent.append(anchor);
@@ -296,7 +281,7 @@ describe("selection control", () => {
 		vi.spyOn(console, "error").mockImplementation(() => {});
 		resetContentWindow();
 		window.settings = { 0: { action: "tabs", key: 0, mouse: 0, options: {} } } as IntentionalAnyForValidation;
-		vi.mocked(getXY).mockImplementation((el) => (el.nodeName === "IMG" ? { x: 5, y: 10 } : { x: 10, y: 20 }));
+		vi.mocked(getXY).mockImplementation((el) => (el.nodeName === "IMG" ? { x: 5, y: 10, width: 80, height: 60 } : { x: 10, y: 20, width: 50, height: 15 }));
 	});
 
 	afterEach(() => {

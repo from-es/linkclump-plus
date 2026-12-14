@@ -33,7 +33,7 @@ import { TestRunner, type TestCase } from "../../../shared/support/TestRunner";
 import { type IntentionalAnyForValidation } from "../../../shared/types";
 
 vi.mock("@/entrypoints/content/matching/allowSelection", () => ({ allowSelection: vi.fn() }));
-vi.mock("@/entrypoints/content/dom/selectionBox", () => ({ updateBox: vi.fn(), getXY: vi.fn(() => ({ x: 0, y: 0 })) }));
+vi.mock("@/entrypoints/content/dom/selectionBox", () => ({ updateBox: vi.fn(), getXY: vi.fn(() => ({ x: 0, y: 0, width: 0, height: 0 })) }));
 vi.mock("@/entrypoints/content/touch/touchHold", () => ({ cancelTouchHold: vi.fn() }));
 
 // =============================================================================

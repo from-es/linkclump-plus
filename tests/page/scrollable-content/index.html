@@ -27,7 +27,7 @@
 			<div class="note-box">
 				<strong>Implementation Behavior &amp; Constraints:</strong>
 				<ul>
-					<li><strong>Coordinate Compensation:</strong> Linkclump Plus traverses parent scroll containers in <code>getXY()</code> and subtracts <code>scrollLeft</code> and <code>scrollTop</code>, ensuring accurate hit-testing for links visible at their current scroll position.</li>
+					<li><strong>Coordinate Compensation:</strong> Linkclump Plus measures each link with <code>getClientRects()</code>, which already reflects the scroll position of its containers, ensuring accurate hit-testing for links visible at their current scroll position.</li>
 					<li><strong>Auto-scroll Boundary Principle:</strong> Auto-scroll operates by checking whether the pointer is near a <code>window</code> viewport edge (<code>window.innerHeight - 20</code>) and invoking <code>window.scrollBy()</code>:
 						<ul>
 							<li><strong>CSS Scroll Container (<code>overflow: auto</code>):</strong> As a DOM element rather than a <code>window</code>, dragging to the boundary of an internal container will <strong>not</strong> auto-scroll the container (known implementation constraint).</li>

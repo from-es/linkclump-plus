@@ -405,8 +405,8 @@ export function start(): void {
 		}
 
 		const pos = getXY(rawLink);
-		let width = rawLink.offsetWidth;
-		let height = rawLink.offsetHeight;
+		let width = pos.width;
+		let height = pos.height;
 
 		// attempt to get the actual size of the link
 		for (let k = 0; k < rawLink.childNodes.length; k++) {
@@ -416,8 +416,8 @@ export function start(): void {
 				if (pos.y >= pos2.y) {
 					pos.y = pos2.y;
 
-					width = Math.max(width, child.offsetWidth);
-					height = Math.max(height, child.offsetHeight);
+					width = Math.max(width, pos2.width);
+					height = Math.max(height, pos2.height);
 				}
 			}
 		}
