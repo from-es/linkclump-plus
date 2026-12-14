@@ -127,8 +127,13 @@ export function updateDocumentDimensions(): { width: number; height: number; scr
 export function updateBox(x: number, y: number): void {
 	const documentDimensions = updateDocumentDimensions();
 
-	x = Math.min(x, documentDimensions.width  - documentDimensions.scrollbarWidth);
-	y = Math.min(y, documentDimensions.height - documentDimensions.scrollbarWidth);
+	// the box's border is drawn outside its width and height, so leave room for it on pages without a
+	// scrollbar. Otherwise dragging to the edge makes the page scrollable.
+	const border = window.box.offsetWidth - window.box.clientWidth;
+	const margin = Math.max(documentDimensions.scrollbarWidth, border);
+
+	x = Math.min(x, documentDimensions.width  - margin);
+	y = Math.min(y, documentDimensions.height - margin);
 
 	if (x > window.box.x) {
 		window.box.x1 = window.box.x;
