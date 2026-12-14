@@ -439,9 +439,10 @@ export function start(): void {
 		// later lines and can reach past the right side of the page.
 		// Links with images keep the single box measured above: a block image inside a link reports
 		// extra empty rectangles. Client rectangles are relative to the viewport, so add the scroll offset.
-		const rects = rawLink.querySelector("img") === null ? Array.from(rawLink.getClientRects()) : [];
-		// empty rectangles, such as those around a block element inside a link, are not lines
-		link.lines = rects.length > 1 ? rects.filter((rect) => rect.width > 0 && rect.height > 0).map((rect) => ({
+		const rects = rawLink.querySelector("img") === null ? Array.from(rawLink.getClientRects()).filter((rect) => rect.width > 0 && rect.height > 0) : [];
+		// Empty rectangles, such as those around a block element inside a link, are not lines and are dropped
+		// first, so a link with fewer than two real lines always keeps the box measured above.
+		link.lines = rects.length > 1 ? rects.map((rect) => ({
 			x1: rect.left + window.scrollX,
 			y1: rect.top + window.scrollY,
 			x2: rect.right + window.scrollX,
