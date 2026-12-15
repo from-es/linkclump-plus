@@ -4,6 +4,19 @@ label {
   display: block;
 }
 
+html:has(#css-add-style-margin-top-to-html:checked) {
+	margin-top: 2rem;
+	position: relative;
+}
+html:has(#css-add-style-border-padding-to-html:checked) {
+	border-top: 0.625rem solid #888;
+	padding-top: 1.25rem;
+}
+
+body:has(#css-add-style-position-relative-to-body:checked) {
+	position: relative;
+}
+
 body:has(#css-add-style-margin-to-body:checked) {
 	margin: 3rem;
 }
@@ -30,6 +43,14 @@ body:has(#css-add-style-fixedwidth-to-body:checked) {
 	max-width: initial;
 	min-width: inherit;
 	width: 1280px;
+}
+body:has(#css-add-style-narrowwidth-to-body:checked) {
+	box-sizing: content-box;
+	width: auto;
+	max-width: 50rem;
+	min-width: inherit;
+	margin: 0 auto;
+	padding: 0 1.25rem;
 }
 
 
@@ -59,6 +80,9 @@ body:has(#css-add-style-position-sticky:checked) #linklist-container {
 	position: sticky;
 
 	top: 1rem;
+}
+body:has(#css-add-style-border-thick:checked) #linklist-container {
+	border-width: 2rem;
 }
 
 #linklist-container {

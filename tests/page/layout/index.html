@@ -26,7 +26,7 @@
 
 			<div class="note-box">
 				<strong>Known Historical Precaution:</strong>
-				<p>Pages with fixed <code>body</code> width and <code>margin: 0 auto</code> can shift cursor coordinate mapping relative to document bounds. In addition, image links (<code>&lt;a&gt;&lt;img&gt;&lt;/a&gt;</code>) inside <code>inline</code>, <code>inline-block</code>, or <code>flex</code> containers and absolute-positioned overlay containers can fail to be detected if bounding boxes are miscalculated. This page allows testing combinations of body constraints, container positions, flex directions, and image link displays.</p>
+				<p>Pages with fixed <code>body</code> width and <code>margin: 0 auto</code> can shift cursor coordinate mapping relative to document bounds. In addition, image links (<code>&lt;a&gt;&lt;img&gt;&lt;/a&gt;</code>) inside <code>inline</code>, <code>inline-block</code>, or <code>flex</code> containers and absolute-positioned overlay containers can fail to be detected if bounding boxes are miscalculated. This page allows testing combinations of body constraints, container positions, flex directions, and image link displays. In addition, pages whose root element (<code>&lt;html&gt;</code>) carries a margin or border (for example, a site-wide top banner widget) can shift link coordinates that are derived from layout offsets.</p>
 			</div>
 		</section>
 
@@ -48,6 +48,31 @@
 					</tr>
 				</thead>
 				<tbody>
+					<tr>
+						<td><code>margin-top: 2rem; position: relative;</code></td>
+						<td><code>html</code></td>
+						<td>Offset added to the root element is correctly accounted for; links are selected at their visual positions.</td>
+					</tr>
+					<tr>
+						<td><code>border-top: 0.625rem solid; padding-top: 1.25rem;</code></td>
+						<td><code>html</code></td>
+						<td>Root border and padding are correctly accounted for; links are selected at their visual positions.</td>
+					</tr>
+					<tr>
+						<td><code>border-width: 2rem;</code></td>
+						<td><code>#linklist-container</code></td>
+						<td>Combined with <code>position: relative / absolute / fixed / sticky</code>, the container's border is correctly accounted for; links are selected at their visual positions.</td>
+					</tr>
+					<tr>
+						<td><code>position: relative;</code></td>
+						<td><code>body</code></td>
+						<td>Combined with a body margin or <code>margin: 0 auto</code>, the body's margin is correctly accounted for; links are selected at their visual positions.</td>
+					</tr>
+					<tr>
+						<td><code>max-width: 50rem; margin: 0 auto; padding: 0 1.25rem; box-sizing: content-box;</code></td>
+						<td><code>body</code></td>
+						<td>Combined with <code>position: relative</code> on the body, the auto margin on both sides is correctly accounted for at any window width (for example 943px and 1905px); links are selected at their visual positions and the selection box tracks the pointer.</td>
+					</tr>
 					<tr>
 						<td><code>margin: 3rem;</code> / <code>padding: 3rem;</code></td>
 						<td><code>body</code></td>
@@ -128,6 +153,28 @@ article {
 				<h3>Style Selection</h3>
 
 				<fieldset>
+					<legend>Body Position</legend>
+
+					<label>
+						<input type="checkbox" id="css-add-style-position-relative-to-body" />
+						Apply "body &gt;&gt; position: relative;"
+					</label>
+				</fieldset>
+
+				<fieldset>
+					<legend>Root Element (html)</legend>
+
+					<label>
+						<input type="checkbox" id="css-add-style-margin-top-to-html" />
+						Apply "html &gt;&gt; margin-top: 2rem; position: relative;" (2rem = 32px)
+					</label>
+					<label>
+						<input type="checkbox" id="css-add-style-border-padding-to-html" />
+						Apply "html &gt;&gt; border-top: 0.625rem solid; padding-top: 1.25rem;" (10px / 20px)
+					</label>
+				</fieldset>
+
+				<fieldset>
 					<legend>Body Margin &amp; Padding</legend>
 
 					<label>
@@ -163,6 +210,10 @@ article {
 							<input type="radio" id="css-add-style-fixedwidth-to-body" name="maxmin-width" />
 							Apply "body &gt;&gt; width: 1280px;"
 						</label>
+						<label>
+							<input type="radio" id="css-add-style-narrowwidth-to-body" name="maxmin-width" />
+							Apply "body &gt;&gt; max-width: 50rem; margin: 0 auto; padding: 0 1.25rem; box-sizing: content-box;" (800px / 20px; narrower than the viewport, same as deztec.jp)
+						</label>
 				</fieldset>
 
 				<fieldset>
@@ -188,6 +239,20 @@ article {
 							Apply "#linklist-container &gt;&gt; position: sticky; top: 1rem;"
 						</label>
 				</fieldset>
+
+				<fieldset>
+					<legend>Container Border</legend>
+					<label>
+						<input type="radio" id="css-add-style-border-default" name="container-border" checked />
+						Apply "#linklist-container &gt;&gt; border: 1px solid;" (default)
+					</label>
+					<label>
+						<input type="radio" id="css-add-style-border-thick" name="container-border" />
+						Apply "#linklist-container &gt;&gt; border-width: 2rem;" (2rem = 32px)
+					</label>
+				</fieldset>
+
+				<p class="note-text"><strong>Combination examples:</strong> (a) html margin-top only, with the container left in normal flow. (b) <code>position: fixed</code> + Container Border 2rem, then scroll the page before drag-selecting. (c) Both options together. (d) Body Position + <code>width: 1280px</code> + <code>margin: 0 auto</code> (the AZ store and Akiba Blog configuration). (e) Body Position + <code>margin: 3rem</code> (the TechnoEdge configuration). (f) Both Root Element options together (html margin-top plus border and padding). (g) Body Position + the narrow body option (the deztec.jp configuration); check it at window widths of about 1905px and about 943px.</p>
 			</section>
 
 			<section class="case-card">
