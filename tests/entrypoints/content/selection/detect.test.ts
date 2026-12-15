@@ -23,7 +23,8 @@ import { TestRunner, type TestCase } from "../../../shared/support/TestRunner";
 import { type IntentionalAnyForValidation } from "../../../shared/types";
 
 vi.mock("@/entrypoints/content/matching/allowSelection", () => ({ allowSelection: vi.fn(), getMatchedSetting: vi.fn() }));
-vi.mock("@/entrypoints/content/dom/selectionBox", () => ({ ensureSelectionUI: vi.fn(), getSelectionUI: vi.fn(), teardownSelectionUI: vi.fn(), updateBox: vi.fn(), getXY: vi.fn(() => ({ x: 0, y: 0 })) }));
+vi.mock("@/entrypoints/content/dom/selectionBox", () => ({ ensureSelectionUI: vi.fn(), getSelectionUI: vi.fn(), teardownSelectionUI: vi.fn(), updateBox: vi.fn() }));
+vi.mock("@/entrypoints/content/dom/getElementInformation", () => ({ getXY: vi.fn(() => ({ x: 0, y: 0 })) }));
 vi.mock("@/entrypoints/content/dom/applyActionStyle", () => ({ applyActionStyle: vi.fn() }));
 vi.mock("@/entrypoints/content/touch/touchHold", () => ({ cancelTouchHold: vi.fn() }));
 

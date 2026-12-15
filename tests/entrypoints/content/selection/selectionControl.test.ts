@@ -18,7 +18,8 @@
 import { describe, afterEach, beforeEach, vi } from "vitest";
 import { cleanUp, start, startSelection, stop } from "@/entrypoints/content/selection/lifecycle";
 import { allowSelection, getMatchedSetting } from "@/entrypoints/content/matching/allowSelection";
-import { ensureSelectionUI, getSelectionUI, getXY, updateBox, type SelectionUI } from "@/entrypoints/content/dom/selectionBox";
+import { ensureSelectionUI, getSelectionUI, updateBox, type SelectionUI } from "@/entrypoints/content/dom/selectionBox";
+import { getXY } from "@/entrypoints/content/dom/getElementInformation";
 import { applyActionStyle } from "@/entrypoints/content/dom/applyActionStyle";
 import { cancelTouchHold } from "@/entrypoints/content/touch/touchHold";
 import { OS_LINUX, OS_WIN } from "@/assets/js/constants/os";
@@ -30,7 +31,8 @@ import { TestRunner, type TestCase } from "../../../shared/support/TestRunner";
 import { type IntentionalAnyForValidation } from "../../../shared/types";
 
 vi.mock("@/entrypoints/content/matching/allowSelection", () => ({ allowSelection: vi.fn(), getMatchedSetting: vi.fn() }));
-vi.mock("@/entrypoints/content/dom/selectionBox", () => ({ ensureSelectionUI: vi.fn(), getSelectionUI: vi.fn(), teardownSelectionUI: vi.fn(), updateBox: vi.fn(), getXY: vi.fn() }));
+vi.mock("@/entrypoints/content/dom/selectionBox", () => ({ ensureSelectionUI: vi.fn(), getSelectionUI: vi.fn(), teardownSelectionUI: vi.fn(), updateBox: vi.fn() }));
+vi.mock("@/entrypoints/content/dom/getElementInformation", () => ({ getXY: vi.fn() }));
 vi.mock("@/entrypoints/content/dom/applyActionStyle", () => ({ applyActionStyle: vi.fn() }));
 vi.mock("@/entrypoints/content/touch/touchHold", () => ({ cancelTouchHold: vi.fn() }));
 

@@ -22,7 +22,8 @@ import {
 } from "@/assets/js/constants/action";
 
 import { isTrustedEvent } from "../utils/isTrustedEvent";
-import { ensureSelectionUI, getSelectionUI, getXY, teardownSelectionUI, updateBox } from "../dom/selectionBox";
+import { ensureSelectionUI, getSelectionUI, teardownSelectionUI, updateBox } from "../dom/selectionBox";
+import { getXY } from "../dom/getElementInformation";
 import { applyActionStyle } from "../dom/applyActionStyle";
 import { cancelTouchHold } from "../touch/touchHold";
 import { allowSelection, getMatchedSetting } from "../matching/allowSelection";
