@@ -23,7 +23,7 @@ import {
 
 import { isTrustedEvent } from "../utils/isTrustedEvent";
 import { ensureSelectionUI, getSelectionUI, teardownSelectionUI, updateBox } from "../dom/selectionBox";
-import { getXY } from "../dom/getElementInformation";
+import { getElementInformation } from "../dom/getElementInformation";
 import { applyActionStyle } from "../dom/applyActionStyle";
 import { cancelTouchHold } from "../touch/touchHold";
 import { allowSelection, getMatchedSetting } from "../matching/allowSelection";
@@ -410,20 +410,22 @@ export function start(): void {
 			continue;
 		}
 
-		const pos = getXY(rawLink);
-		let width = rawLink.offsetWidth;
-		let height = rawLink.offsetHeight;
+		// position (page coordinates) and size come from one getBoundingClientRect() read
+		const info = getElementInformation(rawLink);
+		const pos = { ...info.position };
+		let width = info.dimensions.width;
+		let height = info.dimensions.height;
 
 		// attempt to get the actual size of the link
 		for (let k = 0; k < rawLink.childNodes.length; k++) {
 			const child = rawLink.childNodes[k];
 			if (child instanceof HTMLElement && child.nodeName === "IMG") {
-				const pos2 = getXY(child);
-				if (pos.y >= pos2.y) {
-					pos.y = pos2.y;
+				const info2 = getElementInformation(child);
+				if (pos.y >= info2.position.y) {
+					pos.y = info2.position.y;
 
-					width = Math.max(width, child.offsetWidth);
-					height = Math.max(height, child.offsetHeight);
+					width = Math.max(width, info2.dimensions.width);
+					height = Math.max(height, info2.dimensions.height);
 				}
 			}
 		}

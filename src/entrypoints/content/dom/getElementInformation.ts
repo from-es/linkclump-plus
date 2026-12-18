@@ -1,62 +1,62 @@
 /**
- * Computes an element's absolute position on the page, walking up the offsetParent chain
- * (accounting for any CSS `transform` applied to an ancestor) and then subtracting the
- * scroll offset of any scrollable ancestor between the element and `document.body`. This
- * is needed because `offsetLeft`/`offsetTop` alone ignore both transforms and nested
- * scroll containers, which would otherwise throw off link detection on pages that use them.
- *
- * @param {HTMLElement} element - The element to locate.
- * @returns {{ x: number, y: number }} The element's absolute page coordinates in pixels.
+ * Measured geometry of an element, all derived from a single `getBoundingClientRect()` call.
  */
-export function getXY(element: HTMLElement): { x: number, y: number } {
-	let x = 0;
-	let y = 0;
+export interface ElementInformation {
+	/** Final page (document) coordinates in pixels: `rawPosition` + `scrollOffset`. Same basis as `pageX`/`pageY`. */
+	position: { x: number, y: number };
 
-	let parent: Element | null = element;
-	let matrix;
+	/** Viewport coordinates before scroll compensation: `getBoundingClientRect().left` / `.top`. */
+	rawPosition: { x: number, y: number };
 
-	do {
-		if (parent instanceof HTMLElement) {
-			const style = window.getComputedStyle(parent);
-			const transform = style?.transform;
+	/** Current scroll amount of the window: `window.scrollX` / `window.scrollY`. */
+	scrollOffset: { x: number, y: number };
 
-			if (transform && transform !== "none") {
-				try {
-					matrix = new DOMMatrix(transform);
-				} catch {
-					// Fallback, older browsers supported (Google Chrome 60 and earlier)
-					if ("WebKitCSSMatrix" in window) {
-						matrix = new WebKitCSSMatrix(style.webkitTransform);
-					} else {
-						matrix = { m41: 0, m42: 0 };
-					}
-				}
-			} else {
-				matrix = { m41: 0, m42: 0 };
-			}
+	/** Size of the rendered bounding box: `getBoundingClientRect().width` / `.height`. */
+	dimensions: { width: number, height: number };
+}
 
-			x += parent.offsetLeft + matrix.m41;
-			y += parent.offsetTop + matrix.m42;
+/**
+ * Measures an element's rendered position and size from its bounding client rectangle.
+ *
+ * `position` is in page (document) coordinates, the same basis as `pageX`/`pageY`, which is what
+ * the selection box and the link hit test compare against. It is the viewport rectangle
+ * (`rawPosition`) plus the window scroll amount (`scrollOffset`). Because the rectangle is the
+ * browser's own rendering result, borders, margins, `position`, transforms and scrolled
+ * ancestors are already reflected, so no ancestor walk is needed.
+ *
+ * `getBoundingClientRect()` is called exactly once, and `rawPosition` and `dimensions` come from
+ * that same rectangle, so position and size always share one basis and the element is measured
+ * only once. For a rotated or scaled element this is the axis-aligned bounding box, and for a
+ * wrapped inline element it is the box enclosing all of its line fragments. An element without
+ * a layout box (e.g. inside a `display: none` ancestor) yields zero size at the scroll origin.
+ *
+ * @param {HTMLElement} element - The element to measure.
+ * @returns {ElementInformation} The element's page position, viewport position, scroll amount and size.
+ */
+export function getElementInformation(element: HTMLElement): ElementInformation {
+	const rect = element.getBoundingClientRect();
 
-			parent = parent.offsetParent;
-		} else {
-			break;
-		}
-	} while (parent);
-
-	let scrollParent: Element | null = element.parentElement;
-	while (scrollParent && scrollParent !== document.body) {
-		if (scrollParent.scrollLeft) {
-			x -= scrollParent.scrollLeft;
-		}
-		if (scrollParent.scrollTop) {
-			y -= scrollParent.scrollTop;
-		}
-		scrollParent = scrollParent.parentElement;
-	}
+	const rawPosition = {
+		x: rect.left,
+		y: rect.top
+	};
+	const scrollOffset = {
+		x: window.scrollX,
+		y: window.scrollY
+	};
+	const dimensions = {
+		width: rect.width,
+		height: rect.height
+	};
+	const position = {
+		x: rawPosition.x + scrollOffset.x,
+		y: rawPosition.y + scrollOffset.y
+	};
 
 	return {
-		x: x,
-		y: y
+		position,
+		rawPosition,
+		scrollOffset,
+		dimensions
 	};
 }

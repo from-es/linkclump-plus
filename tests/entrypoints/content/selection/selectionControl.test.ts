@@ -6,6 +6,7 @@
  * filters, invalid filter handling, smart selection flags), stop (listener removal, timers, Linux menu re-arming)
  * and cleanUp (box/link/state reset).
  * The matching, box geometry and touch hold modules are mocked; they have their own tests.
+ * getElementInformation() is NOT mocked: link geometry is driven through stubbed getBoundingClientRect() values.
  *
  * @file
  * @see {@link vitest.config.ts} - Global settings
@@ -19,7 +20,6 @@ import { describe, afterEach, beforeEach, vi } from "vitest";
 import { cleanUp, start, startSelection, stop } from "@/entrypoints/content/selection/lifecycle";
 import { allowSelection, getMatchedSetting } from "@/entrypoints/content/matching/allowSelection";
 import { ensureSelectionUI, getSelectionUI, updateBox, type SelectionUI } from "@/entrypoints/content/dom/selectionBox";
-import { getXY } from "@/entrypoints/content/dom/getElementInformation";
 import { applyActionStyle } from "@/entrypoints/content/dom/applyActionStyle";
 import { cancelTouchHold } from "@/entrypoints/content/touch/touchHold";
 import { OS_LINUX, OS_WIN } from "@/assets/js/constants/os";
@@ -32,7 +32,6 @@ import { type IntentionalAnyForValidation } from "../../../shared/types";
 
 vi.mock("@/entrypoints/content/matching/allowSelection", () => ({ allowSelection: vi.fn(), getMatchedSetting: vi.fn() }));
 vi.mock("@/entrypoints/content/dom/selectionBox", () => ({ ensureSelectionUI: vi.fn(), getSelectionUI: vi.fn(), teardownSelectionUI: vi.fn(), updateBox: vi.fn() }));
-vi.mock("@/entrypoints/content/dom/getElementInformation", () => ({ getXY: vi.fn() }));
 vi.mock("@/entrypoints/content/dom/applyActionStyle", () => ({ applyActionStyle: vi.fn() }));
 vi.mock("@/entrypoints/content/touch/touchHold", () => ({ cancelTouchHold: vi.fn() }));
 
@@ -244,14 +243,18 @@ const testData = {
 // =============================================================================
 
 /**
- * Overrides a layout property (a prototype getter in JSDOM) on a single element.
+ * Stubs the bounding client rectangle of a single element (JSDOM performs no layout and always returns zeros).
+ * The real getElementInformation() reads position and size from it; the window scroll amount is 0 in JSDOM.
  *
  * @param {object} target - Element to override.
- * @param {string} key - Property name.
- * @param {number} value - Value to return.
+ * @param {number} left - Viewport X of the rectangle.
+ * @param {number} top - Viewport Y of the rectangle.
+ * @param {number} width - Width of the rectangle.
+ * @param {number} height - Height of the rectangle.
  */
-function defineLayout(target: object, key: string, value: number): void {
-	Object.defineProperty(target, key, { configurable: true, value });
+function defineRect(target: object, left: number, top: number, width: number, height: number): void {
+	const rect = { left, top, width, height, right: left + width, bottom: top + height, x: left, y: top };
+	Object.defineProperty(target, "getBoundingClientRect", { configurable: true, value: () => rect });
 }
 
 /**
@@ -271,12 +274,10 @@ function buildLinks(specs: readonly LinkSpec[]): void {
 		if (spec.visibility) {
 			anchor.style.visibility = spec.visibility;
 		}
-		defineLayout(anchor, "offsetWidth", 50);
-		defineLayout(anchor, "offsetHeight", 15);
+		defineRect(anchor, 10, 20, 50, 15);
 		if (spec.image) {
 			const image = document.createElement("img");
-			defineLayout(image, "offsetWidth", 80);
-			defineLayout(image, "offsetHeight", 60);
+			defineRect(image, 5, 10, 80, 60);
 			anchor.append(image);
 		}
 		parent.append(anchor);
@@ -298,7 +299,6 @@ describe("selection control", () => {
 		vi.mocked(getMatchedSetting).mockImplementation(() => window.settings[window.setting]);
 		vi.mocked(applyActionStyle).mockImplementation(() => {});
 		window.settings = { 0: { action: "tabs", key: 0, mouse: 0, options: {} } } as IntentionalAnyForValidation;
-		vi.mocked(getXY).mockImplementation((el) => (el.nodeName === "IMG" ? { x: 5, y: 10 } : { x: 10, y: 20 }));
 	});
 
 	afterEach(() => {

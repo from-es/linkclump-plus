@@ -1,8 +1,11 @@
 /**
  * getElementInformation Tests
  *
- * Verifies absolute position calculation (offsetParent chain, CSS transforms, scrolled ancestors).
- * JSDOM performs no layout, so layout values (offset*, scroll*) are injected per case.
+ * Verifies the structured result (position, rawPosition, scrollOffset, dimensions) derived from one
+ * getBoundingClientRect() call and the window scroll amount, and that the element is measured only once.
+ * JSDOM performs no layout (getBoundingClientRect() always returns zeros), so the rectangle and the window
+ * scroll amount are injected per case. The correctness of the coordinates in a real browser is verified
+ * manually (see the migration report's verify step), not here.
  *
  * @file
  * @see {@link vitest.config.ts} - Global settings
@@ -11,69 +14,47 @@
  * @see {@link tests/shared/types/validation.ts} - Standard type for validation tests
  */
 
-import { describe, afterEach, beforeEach, vi } from "vitest";
-import { getXY } from "@/entrypoints/content/dom/getElementInformation";
+import { describe, it, afterEach, beforeEach, expect, vi } from "vitest";
+import { getElementInformation } from "@/entrypoints/content/dom/getElementInformation";
 import { TestRunner, type TestCase } from "../../../shared/support/TestRunner";
 
 // =============================================================================
 // 1. Test Data (Separation of Data and Logic)
 // =============================================================================
 
-/** One element in an offsetParent chain; the first node is the measured element, the last is the outermost. */
-interface Node {
-	readonly offsetLeft: number;
-	readonly offsetTop: number;
-	readonly transform?: string;
-	readonly scrollLeft?: number;
-	readonly scrollTop?: number;
-}
-
-interface XYInput {
-	readonly nodes: readonly Node[];
-	/** How DOMMatrix behaves: normal parsing, or throwing (older browsers). */
-	readonly matrix?: "parse" | "throw";
-	/** Whether the legacy WebKitCSSMatrix exists (used when DOMMatrix throws). */
-	readonly webkitMatrix?: boolean;
+interface InformationInput {
+	/** The rectangle returned by the element's getBoundingClientRect(). */
+	readonly rect: { readonly left: number, readonly top: number, readonly width: number, readonly height: number };
+	/** `window.scrollX` / `window.scrollY`. */
+	readonly scroll: { readonly x: number, readonly y: number };
 }
 
 const testData = {
-	xyCases: [
-		{ name: "should return the offset of a single element", input: { nodes: [ { offsetLeft: 10, offsetTop: 20 } ] }, expected: { x: 10, y: 20 } },
-		{ name: "should sum offsets along the offsetParent chain", input: { nodes: [ { offsetLeft: 10, offsetTop: 20 }, { offsetLeft: 100, offsetTop: 200 }, { offsetLeft: 1000, offsetTop: 2000 } ] }, expected: { x: 1110, y: 2220 } },
+	informationCases: [
 		{
-			name: "should add a CSS translate transform of an ancestor",
-			input: { nodes: [ { offsetLeft: 10, offsetTop: 20 }, { offsetLeft: 100, offsetTop: 200, transform: "matrix(1, 0, 0, 1, 7, 9)" } ] },
-			expected: { x: 117, y: 229 }
+			name: "should return the viewport position as the page position when the page is not scrolled",
+			input: { rect: { left: 10, top: 20, width: 50, height: 15 }, scroll: { x: 0, y: 0 } },
+			expected: { position: { x: 10, y: 20 }, rawPosition: { x: 10, y: 20 }, scrollOffset: { x: 0, y: 0 }, dimensions: { width: 50, height: 15 } }
 		},
 		{
-			name: "should ignore a 'none' transform",
-			input: { nodes: [ { offsetLeft: 10, offsetTop: 20, transform: "none" } ] },
-			expected: { x: 10, y: 20 }
+			name: "should add the window scroll amount to the viewport position (position = rawPosition + scrollOffset)",
+			input: { rect: { left: 10, top: 20, width: 50, height: 15 }, scroll: { x: 30, y: 400 } },
+			expected: { position: { x: 40, y: 420 }, rawPosition: { x: 10, y: 20 }, scrollOffset: { x: 30, y: 400 }, dimensions: { width: 50, height: 15 } }
 		},
 		{
-			name: "should ignore the transform when DOMMatrix throws and no legacy matrix exists",
-			input: { nodes: [ { offsetLeft: 10, offsetTop: 20, transform: "matrix(1, 0, 0, 1, 7, 9)" } ], matrix: "throw", webkitMatrix: false },
-			expected: { x: 10, y: 20 }
+			name: "should keep a negative viewport position (element scrolled out of view) and add the scroll amount",
+			input: { rect: { left: -15, top: -25, width: 50, height: 15 }, scroll: { x: 0, y: 100 } },
+			expected: { position: { x: -15, y: 75 }, rawPosition: { x: -15, y: -25 }, scrollOffset: { x: 0, y: 100 }, dimensions: { width: 50, height: 15 } }
 		},
 		{
-			name: "should fall back to WebKitCSSMatrix when DOMMatrix throws",
-			input: { nodes: [ { offsetLeft: 10, offsetTop: 20, transform: "matrix(1, 0, 0, 1, 7, 9)" } ], matrix: "throw", webkitMatrix: true },
-			expected: { x: 17, y: 29 }
+			name: "should keep sub-pixel values without rounding",
+			input: { rect: { left: 10.5, top: 20.25, width: 50.75, height: 15.5 }, scroll: { x: 0.5, y: 100.25 } },
+			expected: { position: { x: 11, y: 120.5 }, rawPosition: { x: 10.5, y: 20.25 }, scrollOffset: { x: 0.5, y: 100.25 }, dimensions: { width: 50.75, height: 15.5 } }
 		},
 		{
-			name: "should subtract the scroll offset of a scrollable ancestor",
-			input: { nodes: [ { offsetLeft: 10, offsetTop: 20 }, { offsetLeft: 100, offsetTop: 200, scrollLeft: 30, scrollTop: 40 } ] },
-			expected: { x: 80, y: 180 }
-		},
-		{
-			name: "should not subtract the element's own scroll offset",
-			input: { nodes: [ { offsetLeft: 10, offsetTop: 20, scrollLeft: 50, scrollTop: 60 } ] },
-			expected: { x: 10, y: 20 }
-		},
-		{
-			name: "should subtract the scroll offsets of every scrollable ancestor",
-			input: { nodes: [ { offsetLeft: 0, offsetTop: 0 }, { offsetLeft: 0, offsetTop: 0, scrollTop: 10 }, { offsetLeft: 0, offsetTop: 0, scrollTop: 5, scrollLeft: 3 } ] },
-			expected: { x: -3, y: -15 }
+			name: "should place an element without a layout box (zero rectangle) at the scroll origin with zero size",
+			input: { rect: { left: 0, top: 0, width: 0, height: 0 }, scroll: { x: 10, y: 300 } },
+			expected: { position: { x: 10, y: 300 }, rawPosition: { x: 0, y: 0 }, scrollOffset: { x: 10, y: 300 }, dimensions: { width: 0, height: 0 } }
 		}
 	]
 } as const satisfies Record<string, readonly TestCase[]>;
@@ -83,14 +64,24 @@ const testData = {
 // =============================================================================
 
 /**
- * Overrides a layout property (a prototype getter in JSDOM) on a single element.
+ * Overrides a layout property (a prototype getter in JSDOM) on a single object.
  *
- * @param {object} target - Element (or document element) to override.
+ * @param {object} target - Object to override (an element, or `window`).
  * @param {string} key - Property name.
  * @param {unknown} value - Value to return.
  */
 function defineLayout(target: object, key: string, value: unknown): void {
 	Object.defineProperty(target, key, { configurable: true, value });
+}
+
+/**
+ * Builds a DOMRect-like object from the four values that getElementInformation() reads.
+ *
+ * @param {InformationInput["rect"]} rect - Left, top, width and height.
+ * @returns {DOMRect} A rectangle with the derived edges filled in.
+ */
+function toRect({ left, top, width, height }: InformationInput["rect"]): DOMRect {
+	return { left, top, width, height, right: left + width, bottom: top + height, x: left, y: top } as DOMRect;
 }
 
 describe("getElementInformation", () => {
@@ -100,59 +91,67 @@ describe("getElementInformation", () => {
 
 	afterEach(() => {
 		vi.restoreAllMocks();
-		vi.unstubAllGlobals();
+		// Remove the scroll stubs so that they cannot leak into following cases
+		Reflect.deleteProperty(window, "scrollX");
+		Reflect.deleteProperty(window, "scrollY");
 		document.body.innerHTML = "";
 	});
 
-	describe("getXY", () => {
-		TestRunner.success(testData.xyCases, undefined, ({ nodes, matrix, webkitMatrix }: XYInput) => {
-			// Arrange: Build the element chain (nodes[0] is the innermost) and inject layout values
-			const elements = nodes.map(() => document.createElement("div"));
-			const transforms = new Map<Element, string>();
-			elements.forEach((el, i) => {
-				const node = nodes[i];
-				if (!node) {
-					return;
-				}
-				defineLayout(el, "offsetLeft", node.offsetLeft);
-				defineLayout(el, "offsetTop", node.offsetTop);
-				defineLayout(el, "offsetParent", elements[i + 1] ?? null);
-				defineLayout(el, "scrollLeft", node.scrollLeft ?? 0);
-				defineLayout(el, "scrollTop", node.scrollTop ?? 0);
-				if (node.transform) {
-					transforms.set(el, node.transform);
-				}
-				(elements[i + 1] ?? document.body).append(el);
-			});
-			vi.spyOn(window, "getComputedStyle").mockImplementation((el) => ({ transform: transforms.get(el) ?? "none", webkitTransform: transforms.get(el) ?? "" }) as CSSStyleDeclaration);
+	describe("result structure", () => {
+		TestRunner.success(testData.informationCases, undefined, ({ rect, scroll }: InformationInput) => {
+			// Arrange: Stub the element's rectangle and the window scroll amount
+			const element = document.createElement("a");
+			document.body.append(element);
+			defineLayout(element, "getBoundingClientRect", () => toRect(rect));
+			defineLayout(window, "scrollX", scroll.x);
+			defineLayout(window, "scrollY", scroll.y);
 
-			const parse = (value: string) => {
-				const [ , tx, ty ] = /matrix\(1, 0, 0, 1, (-?\d+), (-?\d+)\)/.exec(value) ?? [];
+			return getElementInformation(element);
+		});
+	});
 
-				return { m41: Number(tx), m42: Number(ty) };
-			};
-			vi.stubGlobal("DOMMatrix", class {
-				constructor(value: string) {
-					if (matrix === "throw") {
-						throw new Error("DOMMatrix unsupported");
-					}
-					Object.assign(this, parse(value));
-				}
-			});
-			if (webkitMatrix) {
-				vi.stubGlobal("WebKitCSSMatrix", class {
-					constructor(value: string) {
-						Object.assign(this, parse(value));
-					}
-				});
-			}
+	describe("measuring behavior", () => {
+		it("should not call getComputedStyle (no style dependent compensation)", () => {
+			const element = document.createElement("a");
+			document.body.append(element);
+			defineLayout(element, "getBoundingClientRect", () => toRect({ left: 1, top: 2, width: 3, height: 4 }));
+			defineLayout(window, "scrollX", 0);
+			defineLayout(window, "scrollY", 0);
+			const computedStyle = vi.spyOn(window, "getComputedStyle");
 
-			const target = elements[0];
-			if (!target) {
-				throw new Error("A case needs at least one node");
-			}
+			getElementInformation(element);
 
-			return getXY(target);
+			expect(computedStyle).not.toHaveBeenCalled();
+		});
+
+		it("should read getBoundingClientRect() only once per element", () => {
+			// Arrange: Spy on the prototype (not on a per-element stub) to count the calls made inside the function
+			const element = document.createElement("a");
+			document.body.append(element);
+			defineLayout(window, "scrollX", 0);
+			defineLayout(window, "scrollY", 0);
+			const spy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(toRect({ left: 1, top: 2, width: 3, height: 4 }));
+
+			const info = getElementInformation(element);
+
+			expect(spy).toHaveBeenCalledTimes(1);
+			expect(info.rawPosition).toEqual({ x: 1, y: 2 });
+			expect(info.dimensions).toEqual({ width: 3, height: 4 });
+		});
+
+		it("should measure each element separately when called for a link and its image", () => {
+			const link = document.createElement("a");
+			const image = document.createElement("img");
+			link.append(image);
+			document.body.append(link);
+			defineLayout(window, "scrollX", 0);
+			defineLayout(window, "scrollY", 0);
+			const spy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(toRect({ left: 0, top: 0, width: 1, height: 1 }));
+
+			getElementInformation(link);
+			getElementInformation(image);
+
+			expect(spy).toHaveBeenCalledTimes(2);
 		});
 	});
 });
