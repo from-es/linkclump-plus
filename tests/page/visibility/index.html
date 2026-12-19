@@ -53,8 +53,8 @@
 				<tbody>
 					<tr>
 						<td><code>display: none</code> (on ancestor <code>&lt;p&gt;</code>)</td>
-						<td>Zero-area bounds at <code>(0, 0)</code></td>
-						<td><strong>Ignored:</strong> <code>&lt;a&gt;</code> inherits <code>inline</code> display, but its layout size and coordinates collapse to <code>(0, 0)</code>, outside normal drag areas (when set directly on <code>&lt;a&gt;</code>, <code>start()</code> also filters it via <code>getComputedStyle</code>).</td>
+						<td>Zero-area bounds at the scroll position</td>
+						<td><strong>Selected (if dragged over point):</strong> <code>&lt;a&gt;</code> inherits <code>inline</code> display, but its layout size collapses to zero and its coordinates become the page's scroll position at the start of the drag, which still intersects the selection box under <code>detect()</code>'s strict inequality checks (when set directly on <code>&lt;a&gt;</code>, <code>start()</code> still filters it via <code>getComputedStyle</code>).</td>
 					</tr>
 					<tr>
 						<td><code>visibility: hidden</code></td>
