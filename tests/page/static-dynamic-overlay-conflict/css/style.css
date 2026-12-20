@@ -1,0 +1,193 @@
+@charset "utf-8";
+
+label {
+  display: block;
+}
+
+#target-link-list {
+	margin-top: 1rem;
+	padding: 1rem;
+
+	border: 1px solid #eee;
+}
+
+.overlapping-container {
+	position: relative;
+	width: 300px;
+	height: 150px;
+	margin-bottom: 20px;
+
+	border: 2px solid blue;
+}
+
+.box {
+	position: absolute;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+
+	width: 100px;
+	height: 100px;
+
+	border: 1px solid black;
+}
+.box-a {
+	top: 10px;
+	left: 10px;
+
+	background-color: rgba(255, 0, 0, 0.5);
+	z-index: 1;
+}
+.box-b {
+	top: 50px;
+	left: 50px;
+
+	background-color: rgba(0, 255, 0, 0.5);
+	z-index: 2;
+}
+.box-c {
+	top: 90px;
+	left: 90px;
+
+	background-color: rgba(0, 0, 255, 0.5);
+	z-index: 3;
+}
+
+.overlay {
+	position: absolute;
+	top: 0;
+	left: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+
+	width: 100%;
+	height: 100%;
+
+	background-color: rgba(255, 255, 0, 0.3);
+	z-index: 4;
+}
+
+#links-images {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin-top: 0.75rem;
+}
+
+#overlay-status {
+	margin-top: 0.75rem;
+	padding: 0.5rem 0.75rem;
+
+	background-color: #f5f5f5;
+	border-radius: 4px;
+}
+
+/*
+ * The injected overlay intentionally covers the full viewport with position: fixed and a
+ * large semi-transparent background, so that a regression (the selection box rendering
+ * *beneath* this overlay) is immediately obvious to the eye. pointer-events: none is
+ * deliberate: the overlay must not block the tester's own drag-select gesture - only its
+ * paint order (z-index / stacking context) is under test here, not pointer interception.
+ */
+.injected-overlay {
+	position: fixed;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+
+	padding: 1rem;
+
+	color: #fff;
+	background-color: rgba(0, 0, 0, 0.85);
+
+	font-size: 1.15rem;
+	text-align: center;
+
+	pointer-events: none;
+}
+
+/*
+ * Shared internal structure & appearance across all four overlay types
+ * (.injected-overlay, Shadow DOM #inner, .competing-dialog, .competing-popover).
+ * Keep Shadow DOM SHADOW_OVERLAY_CSS in js/script.js aligned with these rules.
+ */
+.overlay-panel {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.75rem;
+	max-width: 36rem;
+}
+.overlay-title {
+	margin: 0;
+	font-size: 1.15rem;
+	font-weight: 700;
+}
+.overlay-links {
+	margin: 0;
+	padding-left: 1.25rem;
+	text-align: left;
+	list-style: disc;
+}
+.overlay-links li {
+	margin: 0.25rem 0;
+}
+.overlay-links a,
+.overlay-links a:link,
+.overlay-links a:visited {
+	color: #9ecbff;
+	text-decoration: underline;
+}
+.overlay-links a:hover {
+	color: #d2e8ff;
+}
+.overlay-close-btn {
+	pointer-events: auto;
+	box-shadow: 0 0 0.25rem 0.25rem rgba(255, 255, 255, 0.35);
+}
+
+/*
+ * Competing native Top Layer elements, used to test interaction between Linkclump Plus's own
+ * Popover-based selection UI and ANOTHER Top Layer entry (a <dialog> via showModal(), or
+ * another popover="manual" element via showPopover()). Unlike the plain-overlay cases above,
+ * these are not meant to be invisible/pass-through - they are small, clearly interactive UI
+ * (hence no pointer-events: none here), matching how a real competing dialog/popover would
+ * behave.
+ */
+.competing-dialog {
+	padding: 1.5rem;
+
+	border: 0px solid transparent;
+	border-radius: 8px;
+
+	color: #fff;
+	background-color: rgba(0, 0, 0, 0.85);
+}
+.competing-dialog::backdrop {
+	background: rgba(0, 0, 0, 0.5);
+}
+
+.competing-popover {
+	position: fixed;
+	top: 1rem;
+	right: 1rem;
+	padding: 1.5rem;
+
+	border: 0px solid transparent;
+	border-radius: 8px;
+
+	color: #fff;
+	background-color: rgba(0, 0, 0, 0.85);
+}
+
+.delay-input {
+	display: inline-block;
+	width: 5em;
+}

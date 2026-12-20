@@ -7,6 +7,7 @@ import {
 	KEY_CODE_HOME
 } from "@/assets/js/constants/keyboard";
 import { isTrustedEvent } from "../utils/isTrustedEvent";
+import { isSelectionUIMounted } from "../dom/selectionBox";
 import { isTouchHoldArmed } from "../touch/touchHold";
 import { stop } from "../selection/lifecycle";
 
@@ -83,8 +84,8 @@ export function blur(event: FocusEvent): void {
 
 	removeKey();
 
-	// window lost focus (e.g. app switch) in the middle of a selection: cancel it
-	if (event.target === window && (window.box_on || isTouchHoldArmed())) {
+	// window lost focus (e.g. app switch) in the middle of a selection or pre-threshold press: cancel it
+	if (event.target === window && (window.box_on || isTouchHoldArmed() || isSelectionUIMounted())) {
 		stop();
 	}
 }

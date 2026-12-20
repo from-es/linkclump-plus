@@ -20,9 +20,6 @@ declare global {
 
 		scroll_id: number;
 		links: LinkItem[];
-		box: HTMLElement & { x: number, y: number, x1: number, x2: number, y1: number, y2: number };
-		count_label: HTMLElement;
-		linkclump: HTMLElement;
 		overlay: HTMLElement | null;
 		scroll_bug_ignore: boolean;
 		os: OsType;

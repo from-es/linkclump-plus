@@ -1,0 +1,21 @@
+@charset "utf-8";
+
+.hidden-display {
+	display: none;
+}
+.hidden-visibility {
+	visibility: hidden;
+}
+.hidden-opacity {
+	opacity: 0;
+}
+.hidden-size {
+	display: inline-block;
+	width: 0;
+	height: 0;
+	overflow: hidden;
+}
+.hidden-position {
+	position: absolute;
+	left: -9999px;
+}

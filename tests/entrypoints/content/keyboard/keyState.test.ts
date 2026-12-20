@@ -13,6 +13,7 @@
 
 import { describe, beforeEach, vi } from "vitest";
 import { allowKey, blur, keydown, keyup, removeKey } from "@/entrypoints/content/keyboard/keyState";
+import { isSelectionUIMounted } from "@/entrypoints/content/dom/selectionBox";
 import { stop } from "@/entrypoints/content/selection/lifecycle";
 import { OS_LINUX, OS_WIN } from "@/assets/js/constants/os";
 import { KEY_CODE_CTRL, KEY_CODE_META, KEY_CODE_META_FIREFOX_MAC, KEY_CODE_META_RIGHT, KEY_CODE_SHIFT } from "@/assets/js/constants/keyboard";
@@ -21,6 +22,7 @@ import { TestRunner, type TestCase } from "../../../shared/support/TestRunner";
 import { type IntentionalAnyForValidation } from "../../../shared/types";
 
 vi.mock("@/entrypoints/content/selection/lifecycle", () => ({ stop: vi.fn() }));
+vi.mock("@/entrypoints/content/dom/selectionBox", () => ({ isSelectionUIMounted: vi.fn(() => false) }));
 
 // =============================================================================
 // 1. Test Data (Separation of Data and Logic)
@@ -37,6 +39,7 @@ interface BlurInput {
 	readonly trusted: boolean;
 	readonly onWindow: boolean;
 	readonly boxOn: boolean;
+	readonly mounted?: boolean;
 }
 
 const testData = {
@@ -106,6 +109,7 @@ const testData = {
 	],
 	blurCases: [
 		{ name: "should cancel an active selection when the window loses focus", input: { trusted: true, onWindow: true, boxOn: true }, expected: { keyPressed: 0, stopCalls: 1 } },
+		{ name: "should cancel a pre-threshold selection when the window loses focus while UI is mounted", input: { trusted: true, onWindow: true, boxOn: false, mounted: true }, expected: { keyPressed: 0, stopCalls: 1 } },
 		{ name: "should only clear the key when the window loses focus without an active selection", input: { trusted: true, onWindow: true, boxOn: false }, expected: { keyPressed: 0, stopCalls: 0 } },
 		{ name: "should not cancel the selection when an element (not the window) loses focus", input: { trusted: true, onWindow: false, boxOn: true }, expected: { keyPressed: 0, stopCalls: 0 } },
 		{ name: "should ignore untrusted blur events", input: { trusted: false, onWindow: true, boxOn: true }, expected: { keyPressed: KEY_CODE_SHIFT, stopCalls: 0 } }
@@ -166,10 +170,11 @@ describe("keyState", () => {
 	});
 
 	describe("blur", () => {
-		TestRunner.success(testData.blurCases, undefined, ({ trusted, onWindow, boxOn }: BlurInput) => {
+		TestRunner.success(testData.blurCases, undefined, ({ trusted, onWindow, boxOn, mounted }: BlurInput) => {
 			window.os = OS_WIN;
 			window.key_pressed = KEY_CODE_SHIFT;
 			window.box_on = boxOn;
+			vi.mocked(isSelectionUIMounted).mockReturnValue(mounted ?? false);
 
 			blur({ isTrusted: trusted, target: onWindow ? window : document.body } as unknown as FocusEvent);
 

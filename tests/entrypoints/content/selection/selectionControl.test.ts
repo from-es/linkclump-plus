@@ -6,6 +6,7 @@
  * filters, invalid filter handling, smart selection flags), stop (listener removal, timers, Linux menu re-arming)
  * and cleanUp (box/link/state reset).
  * The matching, box geometry and touch hold modules are mocked; they have their own tests.
+ * getElementInformation() is NOT mocked: link geometry is driven through stubbed getBoundingClientRect() values.
  *
  * @file
  * @see {@link vitest.config.ts} - Global settings
@@ -17,8 +18,9 @@
 
 import { describe, afterEach, beforeEach, vi } from "vitest";
 import { cleanUp, start, startSelection, stop } from "@/entrypoints/content/selection/lifecycle";
-import { allowSelection } from "@/entrypoints/content/matching/allowSelection";
-import { getXY, updateBox } from "@/entrypoints/content/dom/selectionBox";
+import { allowSelection, getMatchedSetting } from "@/entrypoints/content/matching/allowSelection";
+import { ensureSelectionUI, getSelectionUI, updateBox, type SelectionUI } from "@/entrypoints/content/dom/selectionBox";
+import { applyActionStyle } from "@/entrypoints/content/dom/applyActionStyle";
 import { cancelTouchHold } from "@/entrypoints/content/touch/touchHold";
 import { OS_LINUX, OS_WIN } from "@/assets/js/constants/os";
 import { MOUSE_BUTTON_LEFT, MOUSE_BUTTON_NONE, MOUSE_BUTTON_RIGHT } from "@/assets/js/constants/mouseButton";
@@ -28,8 +30,9 @@ import { resetContentWindow } from "../../../shared/support/contentWindow";
 import { TestRunner, type TestCase } from "../../../shared/support/TestRunner";
 import { type IntentionalAnyForValidation } from "../../../shared/types";
 
-vi.mock("@/entrypoints/content/matching/allowSelection", () => ({ allowSelection: vi.fn() }));
-vi.mock("@/entrypoints/content/dom/selectionBox", () => ({ updateBox: vi.fn(), getXY: vi.fn() }));
+vi.mock("@/entrypoints/content/matching/allowSelection", () => ({ allowSelection: vi.fn(), getMatchedSetting: vi.fn() }));
+vi.mock("@/entrypoints/content/dom/selectionBox", () => ({ ensureSelectionUI: vi.fn(), getSelectionUI: vi.fn(), teardownSelectionUI: vi.fn(), updateBox: vi.fn() }));
+vi.mock("@/entrypoints/content/dom/applyActionStyle", () => ({ applyActionStyle: vi.fn() }));
 vi.mock("@/entrypoints/content/touch/touchHold", () => ({ cancelTouchHold: vi.fn() }));
 
 // =============================================================================
@@ -79,10 +82,7 @@ interface StopInput {
 }
 
 interface CleanUpInput {
-	readonly linksWithBox: number;
-	readonly linksWithoutBox: number;
 	readonly keyPressed: number;
-	readonly missingBox?: boolean;
 }
 
 const SELECTION_LISTENERS = [ "pointermove", "pointerup", "pointercancel", "wheel", "mousewheel", "pointerout" ];
@@ -226,19 +226,14 @@ const testData = {
 	],
 	cleanUpCases: [
 		{
-			name: "should hide the box and counter, remove link boxes and reset the selection state",
-			input: { linksWithBox: 2, linksWithoutBox: 1, keyPressed: KEY_CODE_CTRL },
-			expected: { borderWidth: "0px", visibility: "hidden", labelVisibility: "hidden", boxOn: false, links: 0, linkBoxesInDom: 0, smartSelect: false, mouseButton: MOUSE_BUTTON_NONE, pointerType: null, touchActive: false, keyPressed: KEY_CODE_CTRL, touchHoldCancelled: true }
+			name: "should clear active selection state and cancel touch hold",
+			input: { keyPressed: KEY_CODE_CTRL },
+			expected: { boxOn: false, links: 0, smartSelect: false, mouseButton: MOUSE_BUTTON_NONE, pointerType: null, touchActive: false, keyPressed: KEY_CODE_CTRL, touchHoldCancelled: true }
 		},
 		{
 			name: "should keep the pressed key so that a held non-modifier key arms the next selection",
-			input: { linksWithBox: 0, linksWithoutBox: 0, keyPressed: 90 },
-			expected: { borderWidth: "0px", visibility: "hidden", labelVisibility: "hidden", boxOn: false, links: 0, linkBoxesInDom: 0, smartSelect: false, mouseButton: MOUSE_BUTTON_NONE, pointerType: null, touchActive: false, keyPressed: 90, touchHoldCancelled: true }
-		},
-		{
-			name: "should tolerate a missing box and counter label",
-			input: { linksWithBox: 0, linksWithoutBox: 0, keyPressed: 0, missingBox: true },
-			expected: { borderWidth: undefined, visibility: undefined, labelVisibility: undefined, boxOn: false, links: 0, linkBoxesInDom: 0, smartSelect: false, mouseButton: MOUSE_BUTTON_NONE, pointerType: null, touchActive: false, keyPressed: 0, touchHoldCancelled: true }
+			input: { keyPressed: 90 },
+			expected: { boxOn: false, links: 0, smartSelect: false, mouseButton: MOUSE_BUTTON_NONE, pointerType: null, touchActive: false, keyPressed: 90, touchHoldCancelled: true }
 		}
 	]
 } as const satisfies Record<string, readonly TestCase[]>;
@@ -248,14 +243,18 @@ const testData = {
 // =============================================================================
 
 /**
- * Overrides a layout property (a prototype getter in JSDOM) on a single element.
+ * Stubs the bounding client rectangle of a single element (JSDOM performs no layout and always returns zeros).
+ * The real getElementInformation() reads position and size from it; the window scroll amount is 0 in JSDOM.
  *
  * @param {object} target - Element to override.
- * @param {string} key - Property name.
- * @param {number} value - Value to return.
+ * @param {number} left - Viewport X of the rectangle.
+ * @param {number} top - Viewport Y of the rectangle.
+ * @param {number} width - Width of the rectangle.
+ * @param {number} height - Height of the rectangle.
  */
-function defineLayout(target: object, key: string, value: number): void {
-	Object.defineProperty(target, key, { configurable: true, value });
+function defineRect(target: object, left: number, top: number, width: number, height: number): void {
+	const rect = { left, top, width, height, right: left + width, bottom: top + height, x: left, y: top };
+	Object.defineProperty(target, "getBoundingClientRect", { configurable: true, value: () => rect });
 }
 
 /**
@@ -275,12 +274,10 @@ function buildLinks(specs: readonly LinkSpec[]): void {
 		if (spec.visibility) {
 			anchor.style.visibility = spec.visibility;
 		}
-		defineLayout(anchor, "offsetWidth", 50);
-		defineLayout(anchor, "offsetHeight", 15);
+		defineRect(anchor, 10, 20, 50, 15);
 		if (spec.image) {
 			const image = document.createElement("img");
-			defineLayout(image, "offsetWidth", 80);
-			defineLayout(image, "offsetHeight", 60);
+			defineRect(image, 5, 10, 80, 60);
 			anchor.append(image);
 		}
 		parent.append(anchor);
@@ -289,14 +286,19 @@ function buildLinks(specs: readonly LinkSpec[]): void {
 }
 
 describe("selection control", () => {
+	let ui: SelectionUI;
+
 	beforeEach(() => {
 		// Arrange: Idle window state, fake timers, silenced console, and fixed link positions
 		vi.useFakeTimers();
 		vi.clearAllMocks();
 		vi.spyOn(console, "error").mockImplementation(() => {});
-		resetContentWindow();
+		ui = resetContentWindow();
+		vi.mocked(getSelectionUI).mockImplementation(() => ui);
+		vi.mocked(ensureSelectionUI).mockImplementation(() => ui);
+		vi.mocked(getMatchedSetting).mockImplementation(() => window.settings[window.setting]);
+		vi.mocked(applyActionStyle).mockImplementation(() => {});
 		window.settings = { 0: { action: "tabs", key: 0, mouse: 0, options: {} } } as IntentionalAnyForValidation;
-		vi.mocked(getXY).mockImplementation((el) => (el.nodeName === "IMG" ? { x: 5, y: 10 } : { x: 10, y: 20 }));
 	});
 
 	afterEach(() => {
@@ -334,7 +336,7 @@ describe("selection control", () => {
 				timerPending: window.timer !== 0,
 				stopMenu: window.stop_menu,
 				listeners: addSpy.mock.calls.map(([ type ]) => type),
-				anchor: [ window.box.x, window.box.y ],
+				anchor: [ ui.box.x, ui.box.y ],
 				boxUpdates: vi.mocked(updateBox).mock.calls,
 				boxOn: window.box_on
 			};
@@ -385,8 +387,8 @@ describe("selection control", () => {
 			return {
 				boxOn: window.box_on,
 				userSelect: document.body.style.userSelect,
-				boxVisibility: window.box.style.visibility,
-				labelVisibility: window.count_label.style.visibility,
+				boxVisibility: ui.box.style.visibility,
+				labelVisibility: ui.countLabel.style.visibility,
 				stopMenu: window.stop_menu
 			};
 		});
@@ -424,40 +426,20 @@ describe("selection control", () => {
 	});
 
 	describe("cleanUp", () => {
-		TestRunner.success(testData.cleanUpCases, undefined, ({ linksWithBox, linksWithoutBox, keyPressed, missingBox }: CleanUpInput) => {
+		TestRunner.success(testData.cleanUpCases, undefined, ({ keyPressed }: CleanUpInput) => {
 			window.key_pressed = keyPressed;
 			window.box_on = true;
 			window.smart_select = true;
 			window.mouse_button = MOUSE_BUTTON_LEFT;
 			window.pointer_type = "touch";
 			window.touch_active = true;
-			window.box.style.borderWidth = "2px";
-			window.box.style.visibility = "visible";
-			window.count_label.style.visibility = "visible";
-			for (let i = 0; i < linksWithBox; i++) {
-				const box = document.createElement("span");
-				window.linkclump.append(box);
-				window.links.push({ box } as IntentionalAnyForValidation);
-			}
-			for (let i = 0; i < linksWithoutBox; i++) {
-				window.links.push({ box: null } as IntentionalAnyForValidation);
-			}
-			const box = window.box;
-			const label = window.count_label;
-			if (missingBox) {
-				window.box = undefined as IntentionalAnyForValidation;
-				window.count_label = undefined as IntentionalAnyForValidation;
-			}
+			window.links = [ { box: null } as IntentionalAnyForValidation ];
 
 			cleanUp();
 
 			return {
-				borderWidth: missingBox ? undefined : box.style.borderWidth,
-				visibility: missingBox ? undefined : box.style.visibility,
-				labelVisibility: missingBox ? undefined : label.style.visibility,
 				boxOn: window.box_on,
 				links: window.links.length,
-				linkBoxesInDom: window.linkclump.children.length,
 				smartSelect: window.smart_select,
 				mouseButton: window.mouse_button,
 				pointerType: window.pointer_type,

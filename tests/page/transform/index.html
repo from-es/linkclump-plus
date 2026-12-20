@@ -8,7 +8,7 @@
 	<link rel="stylesheet" href="../assets/css/common.css" type="text/css">
 	<link rel="stylesheet" href="./css/style.css" type="text/css">
 
-	<title>CSS Transform Link Selection Verification</title>
+	<title>CSS Transform Link Selection Test</title>
 </head>
 <body>
 
@@ -28,8 +28,8 @@
 			<div class="note-box">
 				<strong>Transform Support &amp; Architectural Insights:</strong>
 				<ul>
-					<li><strong>Translation (<code>translate</code>):</strong> Supported. Linkclump Plus parses <code>DOMMatrix</code> in <code>getXY()</code> to account for <code>matrix.m41</code> and <code>matrix.m42</code> translation values.</li>
-					<li><strong>Rotation &amp; Scaling (<code>rotate</code>, <code>scale</code>):</strong> Current specification treats links as axis-aligned bounding rectangles. Rotated non-orthogonal elements may exhibit hit-test variance.</li>
+					<li><strong>Translation (<code>translate</code>):</strong> Supported, including transforms on non-<code>offsetParent</code> ancestors (e.g., static <code>&lt;li&gt; &gt; &lt;span&gt; &gt; &lt;a&gt;</code>). Linkclump Plus measures each link with <code>getBoundingClientRect()</code>, which already reflects the rendered, post-transform position of the whole ancestor chain.</li>
+					<li><strong>Rotation &amp; Scaling (<code>rotate</code>, <code>scale</code>):</strong> Current specification computes each link's bounds from its post-transform axis-aligned bounding box (<code>getBoundingClientRect()</code>), not its untransformed <code>offsetWidth</code>/<code>offsetHeight</code>. Rotated or scaled elements are selected by this bounding box, which may extend beyond the link's visible rotated/scaled shape.</li>
 					<li><strong>Future Architecture Proposal:</strong> Rather than superimposing absolute overlay box elements over transformed geometry, future versions may dynamically attach CSS classes directly to matching link elements and render highlights via CSS <code>outline</code> or <code>box-shadow</code>, seamlessly supporting arbitrary 2D/3D transforms, irregular polygons, and dynamic animations.</li>
 				</ul>
 			</div>
@@ -39,10 +39,12 @@
 			<h2>Procedure &amp; Expected Results</h2>
 
 			<ol>
-				<li>For each test case below, drag-select across the links in their default (untransformed) state and verify all links are selected normally.</li>
-				<li>Check the "Toggle Style" checkbox to apply the CSS <code>transform</code> (and related) properties for that case.</li>
+				<li>For toggleable test cases below, drag-select across the links in their default (untransformed) state and verify all links are selected normally.</li>
+				<li>Check the "Toggle Style" checkbox to apply the CSS <code>transform</code> (and related) properties for that case. (Note: <em>Circular arrangement</em> has no toggle and is always transformed, with Pattern 07 animating continuously. CSS <code>position</code> cases are covered in <a href="../layout/index.html">CSS Layout Functionality Test</a>.)</li>
 				<li>Drag-select the same links again and compare results with the expected behavior below.</li>
 			</ol>
+
+			<p class="note-text"><strong>Note on duplicate URLs:</strong> Many patterns below reuse <code>wikipedia.org/wiki/01</code>&ndash;<code>12</code>. Linkclump Plus's counter label deduplicates URLs, whereas opened tab count only deduplicates when the <em>block</em> (ignore duplicate) option is enabled.</p>
 
 			<table>
 				<thead>
@@ -56,7 +58,7 @@
 					<tr>
 						<td><strong>CSS Translation</strong> (<code>translate(X, Y)</code>)</td>
 						<td>Full Support</td>
-						<td>Selected at visually shifted position (tracked via <code>m41</code>, <code>m42</code>).</td>
+						<td>Selected at visually shifted position (computed via <code>getBoundingClientRect()</code>).</td>
 					</tr>
 					<tr>
 						<td><strong>Combined Offset &amp; Transform</strong></td>
@@ -66,7 +68,12 @@
 					<tr>
 						<td><strong>Rotational &amp; Circular Layouts</strong> (<code>rotate()</code>)</td>
 						<td>Specification Boundary</td>
-						<td>Hit-testing follows translation centers; extreme angle rotations may select per axis-aligned bounds.</td>
+						<td>Hit-testing uses the post-transform axis-aligned bounding box (<code>getBoundingClientRect()</code>); rotated elements are selected by this box, which can extend beyond the visible rotated shape.</td>
+					</tr>
+					<tr>
+						<td><strong>Scaling &amp; Nested Transforms</strong> (<code>scale()</code>, <code>matrix()</code>, <code>#split</code>)</td>
+						<td>Specification Boundary</td>
+						<td>Dimensions and position both come from the post-transform axis-aligned bounding box, including nested ancestor transforms; the selectable area may still extend beyond the visible scaled shape.</td>
 					</tr>
 				</tbody>
 			</table>
@@ -74,27 +81,6 @@
 
 		<section>
 			<h2>Test Cases</h2>
-
-			<section id="css-layout-position" class="case-card">
-			<h3>CSS Positioning Properties</h3>
-
-			<fieldset>
-				<legend>Toggle Style</legend>
-
-				<div>
-					<input type="checkbox" id="css-layout-position-switch-style" name="css-layout-position-switch-style" />
-					<label for="css-layout-position-switch-style">Apply "CSS Positioning Properties"</label>
-				</div>
-			</fieldset>
-
-			<div class="boxes">
-				<div><a href="https://wikipedia.org/wiki/01" title="https://wikipedia.org/wiki/01" target="_blank" rel="noopener" class="pattern01">01</a></div>
-				<div><a href="https://wikipedia.org/wiki/02" title="https://wikipedia.org/wiki/02" target="_blank" rel="noopener" class="pattern02">02</a></div>
-				<div><a href="https://wikipedia.org/wiki/03" title="https://wikipedia.org/wiki/03" target="_blank" rel="noopener" class="pattern03">03</a></div>
-				<div><a href="https://wikipedia.org/wiki/04" title="https://wikipedia.org/wiki/04" target="_blank" rel="noopener" class="pattern04">04</a></div>
-				<div><a href="https://wikipedia.org/wiki/05" title="https://wikipedia.org/wiki/05" target="_blank" rel="noopener" class="pattern05">05</a></div>
-			</div>
-		</section>
 
 		<section id="offset-with-transform" class="case-card">
 			<h3>Offset with Transform</h3>
@@ -149,7 +135,7 @@
 
 				<div>
 					<input type="checkbox" id="list-vertical-layout-switch-style" name="list-vertical-layout-switch-style" />
-					<label for="list-vertical-layout-switch-style">Apply "transform: matrix()" or "-webkit-transform: translate()"</label>
+					<label for="list-vertical-layout-switch-style">Apply "transform: matrix() / scale() / rotate()" and "-webkit-transform: translate()"</label>
 				</div>
 			</fieldset>
 
@@ -185,7 +171,7 @@
 		<section id="circle-circular-arrangement" class="case-card">
 			<h3>Circular arrangement</h3>
 
-			<h4>CSS: a: translate() rotate()</h4>
+			<h4>CSS: a: rotate() translate()</h4>
 
 			<div class="circle pattern01">
 				<p>Pattern 01</p>

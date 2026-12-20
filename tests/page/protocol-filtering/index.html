@@ -7,13 +7,13 @@
 	<link rel="stylesheet" href="../assets/css/common.css" type="text/css">
 	<link rel="stylesheet" href="./css/style.css" type="text/css">
 
-	<title>Linkclump Plus: Protocol Filtering &amp; URL Scheme Test</title>
+	<title>Protocol Filtering &amp; URL Scheme Test</title>
 </head>
 <body>
 
 <main>
 	<article>
-		<h1>Linkclump Plus: Protocol Filtering &amp; URL Scheme Test</h1>
+		<h1>Protocol Filtering &amp; URL Scheme Test</h1>
 
 		<nav class="nav-bar">
 			<a class="nav-back-btn" href="../index.html">Return to Test Page Index</a>
@@ -27,11 +27,12 @@
 			<div class="note-box">
 				<strong>Core Specification / Boundary Principle:</strong>
 				<ul>
-					<li><strong>Content Script Filter (<code>lifecycle.ts</code>):</strong> Link selection explicitly rejects only two patterns:
+					<li><strong>Content Script Filter (<code>lifecycle.ts</code>):</strong> For URL scheme and format checks, link selection rejects:
 						<ul>
 							<li>Links matching the regular expression <code>/^javascript:/i</code>.</li>
 							<li>Links with empty <code>href</code> attribute or <code>href="#"</code>.</li>
 						</ul>
+						In addition, <code>start()</code> excludes hidden elements (<code>display: none</code> / <code>visibility: hidden</code>) and applies any configured per-action include/exclude URL filters.
 					</li>
 					<li><strong>URL Resolution:</strong> Relative paths (<code>./</code>, <code>/</code>) and protocol-relative URLs (<code>//</code>) are automatically resolved by the browser's DOM (<code>a.href</code> property) to fully qualified absolute URLs before being passed to Linkclump Plus.</li>
 					<li><strong>Background Protection (<code>openTab.ts</code>):</strong> When attempting to open privileged or restricted schemes (such as <code>chrome://settings/</code>, <code>about:preferences</code>, or <code>about:config</code>), browser security policies reject the API call. Linkclump Plus wraps these calls inside <code>safeAsync</code>, safely catching errors without crashing the background worker or halting subsequent tabs in the queue.</li>
@@ -43,6 +44,7 @@
 		<section>
 			<h2>Procedure &amp; Expected Results</h2>
 			<p>Hold the configured key, then press and drag the mouse button across the target link group. Release the button to trigger the configured action (e.g. <em>"Opened as New Tabs"</em> or <em>"Copied to Clipboard"</em>).</p>
+			<p class="note-text"><strong>Note on duplicate URLs:</strong> Case 2 and Case 3 both link to <code>./subpages/dummy-target.html</code>. Selecting across both cases deduplicates the counter label, while opened tab count depends on the <em>block</em> (ignore duplicate) option.</p>
 
 			<table>
 				<thead>
@@ -73,10 +75,10 @@
 						<td>Inherits current page scheme (HTTP/HTTPS). On <code>file://</code>, treated as UNC path.</td>
 					</tr>
 					<tr>
-						<td><code>file://</code></td>
+						<td><code>file://</code> (via relative link when opened locally)</td>
 						<td><span class="result-badge result-selected">Selected</span></td>
-						<td>Local file URL</td>
-						<td>Opens local file if extension has <em>"Allow access to file URLs"</em> permission enabled.</td>
+						<td>Resolved <code>file://...</code> URL</td>
+						<td>Case 3 uses <code>./subpages/dummy-target.html</code>, which resolves to <code>file://</code> when this page is opened via <code>file://</code>. Opens if <em>"Allow access to file URLs"</em> is enabled.</td>
 					</tr>
 					<tr>
 						<td><code>data:text/plain</code></td>
@@ -276,7 +278,7 @@
 				<div class="control-panel">
 					<label>
 						<input type="checkbox" id="intercept-mailto-checkbox" checked>
-						Intercept <code>mailto:</code> clicks (Prevent OS mailer launch during test)
+						Intercept manual <code>mailto:</code> clicks (does not block extension <code>tabs.create</code>; use "Copied to Clipboard" for Linkclump actions)
 					</label>
 				</div>
 				<p id="mailto-intercept-log" class="note-text"></p>
@@ -299,7 +301,7 @@
 				<div class="case-meta">
 					<span class="scheme-badge scheme-badge-browser">ABOUT</span>
 					<span class="scheme-badge scheme-badge-browser">CHROME</span>
-					<span class="result-badge result-blocked">Expect: Selected &rarr; API Security Rejection (Safe)</span>
+					<span class="result-badge result-blocked">Expect: Selected &rarr; Browser-Specific Tab Handling</span>
 				</div>
 				<p>Links pointing to browser-internal or privileged pages. While all these links are selected, counted, copied, and bookmarked normally on both browsers, their behavior under <strong>"Opened as New Tabs"</strong> differs significantly due to underlying browser API policies:</p>
 				<ul>

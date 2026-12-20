@@ -99,12 +99,6 @@ function init(): void {
 	window.mouse_y = -1;
 	window.scroll_id = 0;
 	window.links = [];
-	// @ts-expect-error -- all will be right at the end of the function
-	window.linkclump = undefined;
-	// @ts-expect-error -- all will be right at the end of the function
-	window.box = undefined;
-	// @ts-expect-error -- all will be right at the end of the function
-	window.count_label = undefined;
 	window.overlay = null;
 	window.scroll_bug_ignore = false;
 	window.os = detectOs();

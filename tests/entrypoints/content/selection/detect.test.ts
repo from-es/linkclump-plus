@@ -17,13 +17,15 @@ import { describe, afterEach, beforeEach, vi } from "vitest";
 import { browser } from "wxt/browser";
 import { detect, scroll } from "@/entrypoints/content/selection/lifecycle";
 import { allowSelection } from "@/entrypoints/content/matching/allowSelection";
-import { updateBox } from "@/entrypoints/content/dom/selectionBox";
+import { getSelectionUI, updateBox, type SelectionUI } from "@/entrypoints/content/dom/selectionBox";
 import { resetContentWindow } from "../../../shared/support/contentWindow";
 import { TestRunner, type TestCase } from "../../../shared/support/TestRunner";
 import { type IntentionalAnyForValidation } from "../../../shared/types";
 
-vi.mock("@/entrypoints/content/matching/allowSelection", () => ({ allowSelection: vi.fn() }));
-vi.mock("@/entrypoints/content/dom/selectionBox", () => ({ updateBox: vi.fn(), getXY: vi.fn(() => ({ x: 0, y: 0 })) }));
+vi.mock("@/entrypoints/content/matching/allowSelection", () => ({ allowSelection: vi.fn(), getMatchedSetting: vi.fn() }));
+vi.mock("@/entrypoints/content/dom/selectionBox", () => ({ ensureSelectionUI: vi.fn(), getSelectionUI: vi.fn(), teardownSelectionUI: vi.fn(), updateBox: vi.fn() }));
+vi.mock("@/entrypoints/content/dom/getElementInformation", () => ({ getElementInformation: vi.fn(() => ({ position: { x: 0, y: 0 }, rawPosition: { x: 0, y: 0 }, scrollOffset: { x: 0, y: 0 }, dimensions: { width: 0, height: 0 } })) }));
+vi.mock("@/entrypoints/content/dom/applyActionStyle", () => ({ applyActionStyle: vi.fn() }));
 vi.mock("@/entrypoints/content/touch/touchHold", () => ({ cancelTouchHold: vi.fn() }));
 
 // =============================================================================
@@ -176,13 +178,13 @@ const testData = {
  *
  * @param {readonly LinkSpec[]} specs - Link descriptions.
  */
-function buildLinks(specs: readonly LinkSpec[]): void {
+function buildLinks(specs: readonly LinkSpec[], stage: HTMLElement): void {
 	window.links = specs.map((spec) => {
 		let box: HTMLElement | null = null;
 		if (spec.box) {
 			box = document.createElement("span");
 			box.style.visibility = spec.box;
-			window.linkclump.append(box);
+			stage.append(box);
 		}
 
 		return {
@@ -211,11 +213,14 @@ function describeBox(box: HTMLElement | null): string | null {
 }
 
 describe("detect and scroll", () => {
+	let ui: SelectionUI;
+
 	beforeEach(() => {
 		// Arrange: Idle window state with one action so that start() can run
 		vi.useFakeTimers();
 		vi.clearAllMocks();
-		resetContentWindow();
+		ui = resetContentWindow();
+		vi.mocked(getSelectionUI).mockImplementation(() => ui);
 		window.settings = { 0: SETTING } as IntentionalAnyForValidation;
 		vi.mocked(allowSelection).mockReturnValue(true);
 	});
@@ -233,11 +238,11 @@ describe("detect and scroll", () => {
 	 */
 	const run = ({ box, boxOn, smartSelect, links, open, scrollId }: DetectInput) => {
 		const [ x1, x2, y1, y2 ] = box;
-		Object.assign(window.box, { x1, x2, y1, y2 });
+		Object.assign(ui.box, { x1, x2, y1, y2 });
 		window.box_on = boxOn;
 		window.smart_select = smartSelect ?? false;
 		window.scroll_id = scrollId ?? 0;
-		buildLinks(links);
+		buildLinks(links, ui.stage);
 
 		const result = detect(7, 8, open);
 
@@ -248,7 +253,7 @@ describe("detect and scroll", () => {
 			scrollTimer: window.scroll_id !== 0,
 			mouse: [ window.mouse_x, window.mouse_y ],
 			boxes: window.links.map((link) => describeBox(link.box)),
-			count: window.count_label.innerText ?? "",
+			count: ui.countLabel.innerText ?? "",
 			messages: vi.mocked(browser.runtime.sendMessage).mock.calls.map(([ message ]) => message)
 		};
 	};

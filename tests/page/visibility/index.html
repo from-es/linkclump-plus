@@ -7,13 +7,13 @@
 	<link rel="stylesheet" href="../assets/css/common.css" type="text/css">
 	<link rel="stylesheet" href="./css/style.css" type="text/css">
 
-	<title>Visibility and Overlap Test Page</title>
+	<title>Visibility Test</title>
 </head>
 <body>
 
 <main>
 	<article>
-		<h1>Visibility and Overlap Test Page</h1>
+		<h1>Visibility Test</h1>
 
 		<nav class="nav-bar">
 			<a class="nav-back-btn" href="../index.html">Return to Test Page Index</a>
@@ -22,14 +22,14 @@
 		<section>
 			<h2>About</h2>
 
-			<p>This page verifies Linkclump Plus's behavior with hidden and overlapping elements, comparing browser layout reality with Linkclump Plus's hit-testing specifications.</p>
+			<p>This page verifies Linkclump Plus's behavior with hidden elements, comparing browser layout reality with Linkclump Plus's hit-testing specifications.</p>
 
 			<div class="note-box">
 				<strong>Specification &amp; Security Background:</strong>
 				<ul>
 					<li><strong>Current Filter Rule:</strong> To maximize scanning performance across heavy pages, Linkclump Plus checks only <code>display: none</code> and <code>visibility: hidden</code> on candidate links.</li>
-					<li><strong>Opacity &amp; Overlays:</strong> Elements styled with <code>opacity: 0</code> or occluded beneath opaque/semi-transparent layers (<code>z-index</code> overlays) are detected and selected if their geometric bounding box intersects the drag area.</li>
-					<li><strong>Roadmap Consideration:</strong> Filtering transparent links (<code>opacity: 0</code>) and zero-size elements to prevent accidental activation of invisible/deceptive clickjacking links is proposed as an optional feature for future major versions.</li>
+					<li><strong>Opacity:</strong> Elements styled with <code>opacity: 0</code> are detected and selected if their geometric bounding box intersects the drag area. (For elements occluded beneath <code>z-index</code> overlays, see <a href="../static-dynamic-overlay-conflict/index.html">Static / Dynamic Overlay / Stacking Context Conflict Test</a>.)</li>
+					<li><strong>Roadmap Consideration:</strong> Filtering transparent links (<code>opacity: 0</code>) and zero-size elements (<code>width: 0; height: 0</code> or links clipped by zero-size ancestors) to prevent accidental activation of invisible/deceptive clickjacking links is proposed as an optional feature for future major versions.</li>
 				</ul>
 			</div>
 		</section>
@@ -39,7 +39,6 @@
 
 			<ol>
 				<li>For each hidden-element test case below, drag-select over the target area.</li>
-				<li>For the Overlapping Elements case, drag-select across the stacked boxes and overlay.</li>
 				<li>Compare results with the specification behavior listed below:</li>
 			</ol>
 
@@ -53,9 +52,9 @@
 				</thead>
 				<tbody>
 					<tr>
-						<td><code>display: none</code></td>
-						<td>Filtered in <code>start()</code></td>
-						<td><strong>Ignored:</strong> Link is completely excluded from hit-testing.</td>
+						<td><code>display: none</code> (on ancestor <code>&lt;p&gt;</code>)</td>
+						<td>Zero-area bounds at the scroll position</td>
+						<td><strong>Selected (if dragged over point):</strong> <code>&lt;a&gt;</code> inherits <code>inline</code> display, but its layout size collapses to zero and its coordinates become the page's scroll position at the start of the drag, which still intersects the selection box under <code>detect()</code>'s strict inequality checks (when set directly on <code>&lt;a&gt;</code>, <code>start()</code> still filters it via <code>getComputedStyle</code>).</td>
 					</tr>
 					<tr>
 						<td><code>visibility: hidden</code></td>
@@ -68,19 +67,14 @@
 						<td><strong>Selected:</strong> Transparent link is detected per its layout bounding box.</td>
 					</tr>
 					<tr>
-						<td><code>width: 0; height: 0;</code></td>
-						<td>Zero-area bounds</td>
-						<td><strong>Ignored:</strong> Zero-dimension bounding box does not intersect selection box.</td>
+						<td><code>width: 0; height: 0;</code> (on <code>&lt;a&gt;</code>)</td>
+						<td>Not filtered</td>
+						<td><strong>Selected (if dragged over point):</strong> Zero-dimension bounds collapse to a point <code>(x, y)</code> in-flow, which still intersects the selection box under <code>detect()</code>'s strict inequality checks (no zero-area filter yet).</td>
 					</tr>
 					<tr>
 						<td><code>position: absolute; left: -9999px;</code></td>
 						<td>Out of viewport</td>
 						<td><strong>Ignored:</strong> Link coordinates fall far outside the on-screen selection area.</td>
-					</tr>
-					<tr>
-						<td><strong>Overlapping Elements &amp; Overlay</strong></td>
-						<td>Bounding box only</td>
-						<td><strong>All Selected:</strong> Box A, B, and C are all detected regardless of <code>z-index</code> or overlay text.</td>
 					</tr>
 				</tbody>
 			</table>
@@ -109,7 +103,7 @@
 
 			<section class="case-card">
 				<h3>Hidden Elements: Zero Size</h3>
-				<div class="hidden-size"><a href="#hidden-size">Hidden Link (zero size)</a></div>
+				<div><a class="hidden-size" href="#hidden-size">Hidden Link (zero size)</a></div>
 				<p>Visible text after hidden link.</p>
 			</section>
 
@@ -117,16 +111,6 @@
 				<h3>Hidden Elements: Off-screen Position</h3>
 				<div class="hidden-position"><a href="#hidden-position">Hidden Link (off-screen)</a></div>
 				<p>Visible text after hidden link.</p>
-			</section>
-
-			<section class="case-card">
-				<h3>Overlapping Elements</h3>
-				<div class="overlapping-container">
-					<div class="box box-a"><a href="#box-a">Box A</a></div>
-					<div class="box box-b"><a href="#box-b">Box B</a></div>
-					<div class="box box-c"><a href="#box-c">Box C</a></div>
-					<div class="overlay">Overlay Text</div>
-				</div>
 			</section>
 		</section>
 	</article>
