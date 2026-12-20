@@ -45,7 +45,10 @@ interface DimensionsInput {
 	readonly bodyOffsetWidth: number;
 	readonly bodyOffsetHeight: number;
 	readonly innerWidth: number;
+	readonly innerHeight: number;
 	readonly bodyClientWidth: number;
+	readonly bodyClientHeight?: number;
+	readonly scrollingElement?: "documentElement" | "body" | null;
 }
 
 interface UpdateBoxInput {
@@ -53,8 +56,8 @@ interface UpdateBoxInput {
 	readonly anchor: { readonly x: number, readonly y: number };
 	/** Pointer position passed to updateBox. */
 	readonly pointer: { readonly x: number, readonly y: number };
-	/** Page size and scrollbar: width/height = scroll size, scrollbar = innerWidth - body.clientWidth. */
-	readonly page: { readonly width: number, readonly height: number, readonly scrollbar: number };
+	/** Page size and scrollbars: width/height = scroll size, scrollbar = vertical/horizontal scrollbar sizes. */
+	readonly page: { readonly width: number, readonly height: number, readonly scrollbar: number, readonly scrollbarHeight?: number, readonly bodyClientWidth?: number };
 	/** Layout size of the counter label. */
 	readonly label: { readonly width: number, readonly height: number };
 }
@@ -93,13 +96,28 @@ const testData = {
 	dimensionCases: [
 		{
 			name: "should use the largest of the client, scroll and offset sizes",
-			input: { clientWidth: 800, clientHeight: 600, bodyScrollWidth: 900, bodyScrollHeight: 3000, docScrollWidth: 1200, docScrollHeight: 2500, bodyOffsetWidth: 700, bodyOffsetHeight: 700, innerWidth: 1000, bodyClientWidth: 985 },
-			expected: { width: 1200, height: 3000, scrollbarWidth: 15 }
+			input: { clientWidth: 985, clientHeight: 600, bodyScrollWidth: 900, bodyScrollHeight: 3000, docScrollWidth: 1200, docScrollHeight: 2500, bodyOffsetWidth: 700, bodyOffsetHeight: 700, innerWidth: 1000, innerHeight: 600, bodyClientWidth: 985, scrollingElement: "documentElement" },
+			expected: { width: 1200, height: 3000, scrollbarWidth: 15, scrollbarHeight: 0 }
 		},
 		{
-			name: "should report a zero scrollbar width when the page has no vertical scrollbar",
-			input: { clientWidth: 800, clientHeight: 600, bodyScrollWidth: 0, bodyScrollHeight: 0, docScrollWidth: 0, docScrollHeight: 0, bodyOffsetWidth: 0, bodyOffsetHeight: 0, innerWidth: 800, bodyClientWidth: 800 },
-			expected: { width: 800, height: 600, scrollbarWidth: 0 }
+			name: "should report zero scrollbar sizes when the page has no scrollbars",
+			input: { clientWidth: 800, clientHeight: 600, bodyScrollWidth: 0, bodyScrollHeight: 0, docScrollWidth: 0, docScrollHeight: 0, bodyOffsetWidth: 0, bodyOffsetHeight: 0, innerWidth: 800, innerHeight: 600, bodyClientWidth: 800, scrollingElement: "documentElement" },
+			expected: { width: 800, height: 600, scrollbarWidth: 0, scrollbarHeight: 0 }
+		},
+		{
+			name: "should measure scrollbar sizes from scrollingElement instead of a narrow body",
+			input: { clientWidth: 1905, clientHeight: 250, bodyScrollWidth: 840, bodyScrollHeight: 729, docScrollWidth: 1905, docScrollHeight: 729, bodyOffsetWidth: 840, bodyOffsetHeight: 729, innerWidth: 1920, innerHeight: 250, bodyClientWidth: 840, scrollingElement: "documentElement" },
+			expected: { width: 1905, height: 729, scrollbarWidth: 15, scrollbarHeight: 0 }
+		},
+		{
+			name: "should use body when scrollingElement points to body in quirks mode",
+			input: { clientWidth: 1537, clientHeight: 900, bodyScrollWidth: 600, bodyScrollHeight: 2000, docScrollWidth: 1537, docScrollHeight: 2000, bodyOffsetWidth: 600, bodyOffsetHeight: 2000, innerWidth: 1600, innerHeight: 900, bodyClientWidth: 1585, bodyClientHeight: 900, scrollingElement: "body" },
+			expected: { width: 1537, height: 2000, scrollbarWidth: 15, scrollbarHeight: 0 }
+		},
+		{
+			name: "should measure horizontal scrollbar height independently from vertical scrollbar width",
+			input: { clientWidth: 800, clientHeight: 585, bodyScrollWidth: 1200, bodyScrollHeight: 585, docScrollWidth: 1200, docScrollHeight: 585, bodyOffsetWidth: 800, bodyOffsetHeight: 585, innerWidth: 800, innerHeight: 600, bodyClientWidth: 800, scrollingElement: "documentElement" },
+			expected: { width: 1200, height: 585, scrollbarWidth: 0, scrollbarHeight: 15 }
 		}
 	],
 	updateBoxCases: [
@@ -124,9 +142,14 @@ const testData = {
 			expected: { x1: 50, x2: 50, y1: 50, y2: 50, left: "50px", top: "50px", width: "0px", height: "0px", labelTop: "50px", labelLeft: "50px" }
 		},
 		{
-			name: "should clamp the box to the page size minus the scrollbar width",
-			input: { anchor: { x: 100, y: 100 }, pointer: { x: 5000, y: 9000 }, page: { width: 1000, height: 2000, scrollbar: 15 }, label: NO_LABEL },
-			expected: { x1: 100, x2: 985, y1: 100, y2: 1985, left: "100px", top: "100px", width: "885px", height: "1885px", labelTop: "1985px", labelLeft: "985px" }
+			name: "should clamp the box to the page size minus each axis scrollbar size",
+			input: { anchor: { x: 100, y: 100 }, pointer: { x: 5000, y: 9000 }, page: { width: 1000, height: 2000, scrollbar: 15, scrollbarHeight: 10 }, label: NO_LABEL },
+			expected: { x1: 100, x2: 985, y1: 100, y2: 1990, left: "100px", top: "100px", width: "885px", height: "1890px", labelTop: "1990px", labelLeft: "985px" }
+		},
+		{
+			name: "should not clamp x early or push y negative on a short page with a narrow body",
+			input: { anchor: { x: 550, y: 100 }, pointer: { x: 1800, y: 700 }, page: { width: 1905, height: 729, scrollbar: 15, scrollbarHeight: 0, bodyClientWidth: 840 }, label: NO_LABEL },
+			expected: { x1: 550, x2: 1800, y1: 100, y2: 700, left: "550px", top: "100px", width: "1250px", height: "600px", labelTop: "700px", labelLeft: "1800px" }
 		},
 		{
 			name: "should place the counter label up and to the left of the pointer by its own size",
@@ -165,7 +188,9 @@ describe("selectionBox", () => {
 			Reflect.deleteProperty(document.documentElement, key);
 			Reflect.deleteProperty(document.body, key);
 		}
+		Reflect.deleteProperty(document, "scrollingElement");
 		Reflect.deleteProperty(window, "innerWidth");
+		Reflect.deleteProperty(window, "innerHeight");
 		Reflect.deleteProperty(window, "scrollX");
 		Reflect.deleteProperty(window, "scrollY");
 		document.body.innerHTML = "";
@@ -215,7 +240,15 @@ describe("selectionBox", () => {
 			defineLayout(document.body, "offsetWidth", input.bodyOffsetWidth);
 			defineLayout(document.body, "offsetHeight", input.bodyOffsetHeight);
 			defineLayout(document.body, "clientWidth", input.bodyClientWidth);
+			defineLayout(document.body, "clientHeight", input.bodyClientHeight ?? input.clientHeight);
 			defineLayout(window, "innerWidth", input.innerWidth);
+			defineLayout(window, "innerHeight", input.innerHeight);
+			const scrollingElement = input.scrollingElement === "body"
+				? document.body
+				: input.scrollingElement === null
+					? null
+					: document.documentElement;
+			defineLayout(document, "scrollingElement", scrollingElement);
 
 			return updateDocumentDimensions();
 		});
@@ -229,10 +262,15 @@ describe("selectionBox", () => {
 			ui.box.y = anchor.y;
 			defineLayout(ui.countLabel, "offsetWidth", label.width);
 			defineLayout(ui.countLabel, "offsetHeight", label.height);
+			const scrollbarHeight = page.scrollbarHeight ?? 0;
+			const viewportWidth = page.width + page.scrollbar;
+			const viewportHeight = page.height + scrollbarHeight;
 			defineLayout(document.documentElement, "clientWidth", page.width);
 			defineLayout(document.documentElement, "clientHeight", page.height);
-			defineLayout(document.body, "clientWidth", 1000 - page.scrollbar);
-			defineLayout(window, "innerWidth", 1000);
+			defineLayout(document.body, "clientWidth", page.bodyClientWidth ?? page.width);
+			defineLayout(window, "innerWidth", viewportWidth);
+			defineLayout(window, "innerHeight", viewportHeight);
+			defineLayout(document, "scrollingElement", document.documentElement);
 
 			updateBox(pointer.x, pointer.y);
 
@@ -256,6 +294,8 @@ describe("selectionBox", () => {
 			defineLayout(document.documentElement, "clientHeight", 2000);
 			defineLayout(document.body, "clientWidth", 1000);
 			defineLayout(window, "innerWidth", 1000);
+			defineLayout(window, "innerHeight", 2000);
+			defineLayout(document, "scrollingElement", document.documentElement);
 
 			defineLayout(window, "scrollX", 25);
 			defineLayout(window, "scrollY", 120);

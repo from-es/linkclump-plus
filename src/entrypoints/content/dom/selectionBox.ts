@@ -174,18 +174,26 @@ export function teardownSelectionUI(): void {
 
 /**
  * Measures the full scrollable size of the current page (not just the viewport) and the
- * width of the vertical scrollbar, so that updateBox() can clamp the selection box to the
- * page's actual bounds instead of letting it extend past the content or under the scrollbar.
+ * widths/heights of the vertical/horizontal scrollbars, so that updateBox() can clamp the
+ * selection box to the page's actual bounds instead of letting it extend past the content or
+ * under the scrollbars.
  *
- * @returns {{ width: number, height: number, scrollbarWidth: number }} The page's full
- *   scrollable width/height and the scrollbar width, all in pixels.
+ * Uses `document.scrollingElement ?? document.documentElement` as the viewport reference
+ * rather than `document.body`, because a narrow `body` (e.g. `max-width` + `margin: 0 auto`)
+ * shrinks `body.clientWidth` without shrinking the viewport, and in quirks mode
+ * `scrollingElement` (`body`) reflects the viewport width/height without `<html>` margins.
+ *
+ * @returns {{ width: number, height: number, scrollbarWidth: number, scrollbarHeight: number }}
+ *   The page's full scrollable width/height and the vertical/horizontal scrollbar sizes, all in pixels.
  */
-export function updateDocumentDimensions(): { width: number; height: number; scrollbarWidth: number; } {
+export function updateDocumentDimensions(): { width: number; height: number; scrollbarWidth: number; scrollbarHeight: number; } {
 	const width = Math.max(document.documentElement.clientWidth, document.body.scrollWidth, document.documentElement.scrollWidth, document.body.offsetWidth, document.documentElement.offsetWidth);
 	const height = Math.max(document.documentElement.clientHeight, document.body.scrollHeight, document.documentElement.scrollHeight, document.body.offsetHeight, document.documentElement.offsetHeight);
-	const scrollbarWidth = window.innerWidth - document.body.clientWidth;
+	const scrollingElement = document.scrollingElement ?? document.documentElement;
+	const scrollbarWidth = Math.max(0, window.innerWidth - scrollingElement.clientWidth);
+	const scrollbarHeight = Math.max(0, window.innerHeight - scrollingElement.clientHeight);
 
-	return { width, height, scrollbarWidth };
+	return { width, height, scrollbarWidth, scrollbarHeight };
 }
 
 /**
@@ -208,7 +216,7 @@ export function updateBox(x: number, y: number): void {
 	const documentDimensions = updateDocumentDimensions();
 
 	x = Math.min(x, documentDimensions.width  - documentDimensions.scrollbarWidth);
-	y = Math.min(y, documentDimensions.height - documentDimensions.scrollbarWidth);
+	y = Math.min(y, documentDimensions.height - documentDimensions.scrollbarHeight);
 
 	if (x > box.x) {
 		box.x1 = box.x;
