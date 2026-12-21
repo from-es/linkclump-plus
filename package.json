@@ -1,7 +1,7 @@
 {
   "name": "linkclump-plus",
   "description": "Lets you open, copy or bookmark multiple links at the same time. Cross-browser extension supporting both Chrome and Firefox.",
-  "version": "2.20.0",
+  "version": "2.20.1",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -32,20 +32,20 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@stylistic/eslint-plugin": "^5.10.0",
+    "@stylistic/eslint-plugin": "^6.1.0",
     "@types/jquery": "^4.0.1",
-    "@vitest/coverage-v8": "^5.0.5",
-    "@vitest/ui": "^5.0.5",
-    "eslint": "^10.12.0",
-    "globals": "^17.13.0",
-    "jsdom": "^30.1.3",
+    "@vitest/coverage-v8": "^5.1.2",
+    "@vitest/ui": "^5.1.2",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "jsdom": "^31.3.0",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.71.1",
-    "vitest": "^5.0.5",
-    "wxt": "^0.21.4"
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2",
+    "wxt": "^0.21.5"
   },
   "dependencies": {
     "dayjs": "^1.11.23",
-    "jquery": "^4.0.0"
+    "jquery": "^4.1.0"
   }
 }

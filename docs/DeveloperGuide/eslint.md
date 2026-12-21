@@ -90,7 +90,7 @@ npx eslint "src/entrypoints/background/index.ts"
 
 | Rule | Setting | Description |
 | :--- | :--- | :--- |
-| `@stylistic/array-bracket-spacing` | `["error", "always"]` | Requires spaces inside array brackets. Example: `[ 1, 2 ]` |
+| `@stylistic/list-style` | `["error", { overrides: { "[]": { singleLine: { spacing: "always" } }, "{}": "off", "()": "off", "<>": "off" } }]` | Requires spaces inside single-line array brackets. Example: `[ 1, 2 ]` |
 | `@stylistic/block-spacing` | `["error", "always"]` | Requires spaces inside single-line block statements. |
 | `@stylistic/function-call-spacing` | `["error", "never"]` | Disallows spaces between function name and call parentheses. |
 | `@stylistic/no-trailing-spaces` | `"error"` | Disallows trailing whitespace at the end of lines. |
