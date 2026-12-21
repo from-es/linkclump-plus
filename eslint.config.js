@@ -65,7 +65,8 @@ const stylisticRules = {
 
 	// Disallow empty lines at EOF (0), allow up to max (3) elsewhere
 	"@stylistic/no-multiple-empty-lines": [
-		"error", {
+		"error",
+		{
 			"max": MULTIPLE_EMPTY_LINES_MAX,
 			"maxEOF": 0
 		}
@@ -85,7 +86,21 @@ const stylisticRules = {
 	"@stylistic/indent": [ "error", "tab", { "SwitchCase": 1 } ],
 
 	// space
-	"@stylistic/array-bracket-spacing": [ "error", "always" ],
+	"@stylistic/list-style": [
+		"error",
+		{
+			"overrides": {
+				"[]": {
+					"singleLine": {
+						"spacing": "always"
+					}
+				},
+				"{}": "off",
+				"()": "off",
+				"<>": "off"
+			}
+		}
+	],
 	"@stylistic/block-spacing": [ "error", "always" ],
 	"@stylistic/function-call-spacing": [ "error", "never" ],
 	"@stylistic/no-trailing-spaces": "error",

@@ -80,25 +80,56 @@ const optionsSchema: OptionsSchema = {
 		"win": {
 			"name": "Opened in a New Window",
 			"options": [
-				"fontsizeofcounter", "fontweightofcounter", "samebgcolorasbox", "smart", "ignore", "block", "reverse", "delay", "unfocus"
+				"fontsizeofcounter",
+				"fontweightofcounter",
+				"samebgcolorasbox",
+				"smart",
+				"ignore",
+				"block",
+				"reverse",
+				"delay",
+				"unfocus"
 			]
 		},
 		"tabs": {
 			"name": "Opened as New Tabs",
 			"options": [
-				"fontsizeofcounter", "fontweightofcounter", "samebgcolorasbox", "smart", "ignore", "block", "reverse", "delay", "close", "end"
+				"fontsizeofcounter",
+				"fontweightofcounter",
+				"samebgcolorasbox",
+				"smart",
+				"ignore",
+				"block",
+				"reverse",
+				"delay",
+				"close",
+				"end"
 			]
 		},
 		"bm": {
 			"name": "Bookmarked",
 			"options": [
-				"fontsizeofcounter", "fontweightofcounter", "samebgcolorasbox", "smart", "ignore", "block", "reverse", "bookmarks"
+				"fontsizeofcounter",
+				"fontweightofcounter",
+				"samebgcolorasbox",
+				"smart",
+				"ignore",
+				"block",
+				"reverse",
+				"bookmarks"
 			]
 		},
 		"copy": {
 			"name": "Copied to clipboard",
 			"options": [
-				"fontsizeofcounter", "fontweightofcounter", "samebgcolorasbox", "smart", "ignore", "block", "reverse", "copy"
+				"fontsizeofcounter",
+				"fontweightofcounter",
+				"samebgcolorasbox",
+				"smart",
+				"ignore",
+				"block",
+				"reverse",
+				"copy"
 			]
 		}
 	},

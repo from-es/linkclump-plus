@@ -45,7 +45,7 @@ interface LinkSpec {
 
 interface DetectInput {
 	/** Selection box corners [x1, x2, y1, y2]. */
-	readonly box: readonly [number, number, number, number];
+	readonly box: readonly [ number, number, number, number ];
 	readonly boxOn: boolean;
 	readonly smartSelect?: boolean;
 	readonly links: readonly LinkSpec[];

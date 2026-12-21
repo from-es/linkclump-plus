@@ -49,7 +49,7 @@ interface OptionFieldDefinitionBase {
 /** number input: data = [default, min, max] */
 export interface OptionFieldDefinition_Number extends OptionFieldDefinitionBase {
 	readonly type: "number";
-	readonly data: readonly [number, number, number];
+	readonly data: readonly [ number, number, number ];
 }
 
 /** select dropdown: data = selectable string labels */
