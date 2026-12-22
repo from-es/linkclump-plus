@@ -1,0 +1,277 @@
+/* ---------------------------------------------------------------------
+ * Pattern: Overlay (checkbox-toggle demo)
+ * --------------------------------------------------------------------- */
+
+#overlay-toggle:checked ~ .overlay-list .overlay-bing {
+	position: relative;
+	top: -1.5rem;
+	left: 1.5rem;
+	z-index: 10;
+	background-color: rgba(255, 0, 0, 0.8);
+}
+
+#overlay-toggle:checked ~ .overlay-list .overlay-yahoo {
+	position: relative;
+	top: -2.5rem;
+	left: 3rem;
+	z-index: 20;
+	background-color: rgba(0, 255, 0, 0.8);
+}
+
+#overlay-toggle:checked ~ .overlay-list .overlay-duckduckgo {
+	position: relative;
+	top: -3.5rem;
+	left: 4.5rem;
+	z-index: 30;
+	background-color: rgba(0, 0, 255, 0.8);
+}
+
+/* ---------------------------------------------------------------------
+ * Pattern: Clickjacking (checkbox-toggle demo)
+ *
+ * Before the toggle is checked, the two links sit in normal flow, stacked
+ * vertically, so both are visible at once. Checking the toggle switches
+ * the overlay link to `position: absolute`, moving it on top of the base
+ * link. This makes the "separate -> overlapping" transition visible,
+ * rather than toggling between hidden and overlapping.
+ * --------------------------------------------------------------------- */
+
+.clickjacking-demo {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	position: relative;
+	width: 8rem;
+}
+
+.clickjacking-base,
+.clickjacking-overlay {
+	display: flex;
+	width: 8rem;
+	height: 8rem;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+}
+
+.clickjacking-base {
+	border: 2px solid #4285f4;
+	background: #fff;
+}
+
+.clickjacking-overlay {
+	border: 2px dashed #c00;
+	background: rgba(255, 220, 220, 0.85);
+	transition: background-color 0.2s, border-color 0.2s;
+	/* pointer-events is left at its default (auto) here: while the two
+	   links sit stacked and not overlapping, there's no reason to disable
+	   this one — it's just an ordinary link. */
+}
+
+#clickjacking-toggle:checked ~ .clickjacking-demo .clickjacking-overlay {
+	position: absolute;
+	inset: 0;
+	pointer-events: none; /* safe default once overlapping: visible, but cannot receive clicks */
+}
+
+/* Danger mode (opt-in, off by default): reproduces the actual clickjacking
+ * risk — the overlay becomes invisible AND starts receiving clicks instead
+ * of the link it's covering. Requires BOTH #clickjacking-toggle and
+ * #clickjacking-danger-toggle to be checked; chained via the sibling
+ * combinator, so both inputs must stay direct siblings of .clickjacking-demo
+ * in the markup. */
+#clickjacking-toggle:checked ~ #clickjacking-danger-toggle:checked ~ .clickjacking-demo .clickjacking-overlay {
+	background: transparent;
+	border-color: transparent;
+	color: transparent;
+	pointer-events: auto;
+}
+
+/* ---------------------------------------------------------------------
+ * Pattern: inline <a> + floated/block children, no clearfix
+ * --------------------------------------------------------------------- */
+
+.inline-float-repro {
+	display: grid;
+	grid-template-columns: 420px;
+	gap: 10px 20px;
+	width: fit-content;
+	max-width: 100%;
+	margin: 0 auto;
+	padding: 1rem;
+	background: #f3f3f3;
+}
+
+.inline-float-repro .article {
+	width: 420px;
+	padding: 0.5rem 0;
+	border-bottom: 1px solid #ddd;
+}
+
+.inline-float-repro .article::after {
+	content: "";
+	display: block;
+	clear: both;
+}
+
+.inline-float-repro .article a {
+	/* intentionally left as default `display: inline` to reproduce the
+	   real-world structure; no clearfix is applied here on purpose. */
+}
+
+.inline-float-repro .post-thumb,
+.inline-float-repro .fleft {
+	float: left;
+}
+
+.inline-float-repro .post-thumb {
+	position: relative;
+	width: 140px;
+	height: 80px;
+	margin: 0;
+	background: #ccd6e0;
+}
+
+.inline-float-repro .post-thumb img {
+	position: absolute;
+	top: -100%;
+	bottom: -100%;
+	left: -100%;
+	right: -100%;
+	margin: auto;
+	width: auto;
+	height: auto;
+	max-width: 140px;
+	max-height: 80px;
+}
+
+.inline-float-repro .article-title {
+	float: left;
+	width: calc(100% - 140px - 20px);
+	margin-left: 10px;
+}
+
+.inline-float-repro .post-title {
+	margin: 0;
+	padding: 0;
+	border: none;
+	line-height: 1.2;
+	font-size: 0.9rem;
+}
+
+/* ---------------------------------------------------------------------
+ * Pattern: inline <a> wrapping a floated <img>
+ * (inline <a> containing only a float: left direct child <img> with
+ *  margin-right, causing the <a> rect to collapse at the right of the
+ *  image and margin)
+ * --------------------------------------------------------------------- */
+
+.centered-ancestor-repro {
+	width: 720px;
+	max-width: 100%;
+	margin: 0 auto;
+	background: #f3f3f3;
+	padding: 1rem;
+}
+
+.centered-ancestor-repro ul {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.centered-ancestor-repro .urllist-item {
+	display: block;
+	padding: 0.5rem 0;
+	border-bottom: 1px solid #ddd;
+}
+
+.centered-ancestor-repro .urllist-item::after {
+	content: "";
+	display: block;
+	clear: both;
+}
+
+.centered-ancestor-repro .urllist-image-link {
+	/* intentionally left as default `display: inline` */
+}
+
+.centered-ancestor-repro .urllist-image {
+	float: left;
+	width: 140px;
+	height: 140px;
+	margin: 0 15px 0 0;
+	background: #ccd6e0;
+}
+
+.centered-ancestor-repro .urllist-title-link {
+	display: block;
+	font-size: 1rem;
+	font-weight: bold;
+	line-height: 1.4;
+}
+
+.centered-ancestor-repro .urllist-entry-body {
+	font-size: 0.85rem;
+	line-height: 1.5;
+	margin-top: 0.25rem;
+}
+
+/* ---------------------------------------------------------------------
+ * Pattern: seamless <iframe> columns
+ *
+ * Shared by index.html and ./subpages/sidebar-content.html so that the three
+ * columns look like one continuous page: same background, same row
+ * height, and no visible iframe border.
+ * --------------------------------------------------------------------- */
+
+.iframe-columns-repro {
+	display: flex;
+	justify-content: space-between;
+	gap: 3rem;
+
+	margin-top: 0.75rem;
+	background: #fff;
+}
+
+.iframe-columns-repro-main {
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	flex: 1;
+	min-width: 0;
+
+	padding: 0 1rem;
+
+	border: 2px solid #000;
+	border-radius: 0.5rem;
+}
+
+.iframe-columns-repro-sidebar {
+	display: flex;
+	flex: 0 0 12rem;
+	flex-direction: column;
+	gap: 1rem;
+}
+
+.iframe-columns-repro iframe {
+	width: 16rem;
+	height: 12rem;
+	border: 0;
+	border: 2px solid #000;
+	border-radius: 0.5rem;
+}
+
+.iframe-columns-repro-list {
+	list-style: none;
+	margin: 0;
+	padding: 0.5rem 1rem;
+}
+
+body.iframe-columns-repro-frame {
+	background: #fff;
+}
+
+#iframe-boundary-toggle:checked ~ .iframe-columns-repro iframe {
+	border: 2px solid rgb(220, 20, 60);
+}

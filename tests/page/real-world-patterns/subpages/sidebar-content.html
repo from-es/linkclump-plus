@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+	<link rel="stylesheet" href="../../assets/css/common.css" type="text/css">
+	<link rel="stylesheet" href="../css/style.css" type="text/css">
+
+	<title>Pattern: Seamless Iframe Column &mdash; Left Column</title>
+</head>
+<body class="iframe-columns-repro-frame">
+	<ul class="iframe-columns-repro-list"></ul>
+	<script>
+	// Four links numbered from ?start=N, so each <iframe> gets its own range.
+	(function () {
+		var start = Number(new URLSearchParams(location.search).get("start")) || 1;
+		var list = document.querySelector(".iframe-columns-repro-list");
+		for (var n = start; n < start + 4; n++) {
+			var item = String(n).padStart(2, "0");
+			var a = document.createElement("a");
+
+			a.href = "https://example.com/?item=" + item;
+			a.title = "https://example.com/?item=" + item;
+			a.target = "_blank";
+			a.rel = "noopener";
+			a.textContent = "link: " + item;
+			list.appendChild(document.createElement("li")).appendChild(a);
+		}
+	})();
+	</script>
+</body>
+</html>

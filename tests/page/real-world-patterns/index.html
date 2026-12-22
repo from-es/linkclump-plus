@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+	<link rel="stylesheet" href="../assets/css/common.css" type="text/css">
+	<link rel="stylesheet" href="./css/style.css" type="text/css">
+
+	<title>Real-world HTML Patterns</title>
+</head>
+<body>
+
+<main>
+	<article>
+		<h1>Real-world HTML Patterns</h1>
+
+		<nav class="nav-bar">
+			<a class="nav-back-btn" href="../index.html">Return to Test Page Index</a>
+		</nav>
+
+		<section>
+			<h2>About</h2>
+
+			<p>This page is not a behavior-specification test: it carries no Expected Result and no pass/fail judgement. It only presents HTML/CSS structures that affect link position and size detection &mdash; either as small synthetic reference patterns, or as structures actually observed on real websites &mdash; so they can be looked at and reproduced without being entangled with a verification of Linkclump Plus's own behavior.</p>
+
+			<div class="note-box">
+				<strong>Scope:</strong>
+				<ul>
+					<li>New patterns are expected to be added here over time as they are found.</li>
+					<li>Each pattern states only what it is and, where applicable, where it was observed.</li>
+				</ul>
+			</div>
+		</section>
+
+		<section>
+			<h2>Synthetic Reference Patterns</h2>
+			<p>Small, deliberately constructed cases isolating one CSS behavior at a time.</p>
+
+			<section class="case-card">
+				<h3>Pattern: Duplicate Links</h3>
+				<p>The same set of links appears twice in the DOM.</p>
+				<ul class="links">
+					<li><a href="https://www.google.com" target="_blank" rel="noopener">Google</a></li>
+					<li><a href="https://www.bing.com" target="_blank" rel="noopener">Bing</a></li>
+					<li><a href="https://www.yahoo.com" target="_blank" rel="noopener">Yahoo</a></li>
+					<li><a href="https://duckduckgo.com" target="_blank" rel="noopener">DuckDuckGo</a></li>
+				</ul>
+				<ul class="links">
+					<li><a href="https://www.google.com" target="_blank" rel="noopener">Google</a></li>
+					<li><a href="https://www.bing.com" target="_blank" rel="noopener">Bing</a></li>
+					<li><a href="https://www.yahoo.com" target="_blank" rel="noopener">Yahoo</a></li>
+					<li><a href="https://duckduckgo.com" target="_blank" rel="noopener">DuckDuckGo</a></li>
+				</ul>
+			</section>
+
+			<section class="case-card">
+				<h3>Pattern: Visibility &mdash; <code>display: none</code> / <code>visibility: hidden</code></h3>
+				<ul class="links">
+					<li>No styles: <a href="https://www.google.com" target="_blank" rel="noopener">Google</a></li>
+					<li><code>display: none;</code>: <a href="https://www.bing.com" target="_blank" rel="noopener" style="display: none;">Bing</a></li>
+					<li><code>visibility: hidden;</code>: <a href="https://www.yahoo.com" target="_blank" rel="noopener" style="visibility: hidden;">Yahoo</a></li>
+					<li><code>width: 0; height: 0; overflow: hidden;</code>: <a href="https://duckduckgo.com" target="_blank" rel="noopener" style="display: inline-block; width: 0; height: 0; overflow: hidden;">DuckDuckGo</a></li>
+				</ul>
+			</section>
+
+			<section class="case-card">
+				<h3>Pattern: Visibility &mdash; Zero / Near-zero Size</h3>
+				<p>Common to all: <code>display: inline-block; overflow: hidden;</code></p>
+				<ul class="links">
+					<li><code>width: 0; height: 0;</code>: <a href="https://www.google.com" target="_blank" rel="noopener" style="width: 0; height: 0; display: inline-block; overflow: hidden;">Google</a></li>
+					<li><code>width: 0.25rem; height: 0.25rem;</code>: <a href="https://www.bing.com" target="_blank" rel="noopener" style="width: 0.25rem; height: 0.25rem; display: inline-block; overflow: hidden;">Bing</a></li>
+					<li><code>width: 0.5rem; height: 0.5rem;</code>: <a href="https://www.yahoo.com" target="_blank" rel="noopener" style="width: 0.5rem; height: 0.5rem; display: inline-block; overflow: hidden;">Yahoo</a></li>
+					<li><code>width: 1rem; height: 1rem;</code>: <a href="https://duckduckgo.com" target="_blank" rel="noopener" style="width: 1rem; height: 1rem; display: inline-block; overflow: hidden;">DuckDuckGo</a></li>
+				</ul>
+			</section>
+
+			<section class="case-card">
+				<h3>Pattern: Visibility &mdash; Opacity</h3>
+				<ul class="links">
+					<li><code>opacity: 0;</code>: <a href="https://www.google.com" target="_blank" rel="noopener" style="opacity: 0;">Google</a></li>
+					<li><code>opacity: 0.1;</code>: <a href="https://www.google.com" target="_blank" rel="noopener" style="opacity: 0.1;">Google</a></li>
+					<li><code>opacity: 0.2;</code>: <a href="https://www.google.com" target="_blank" rel="noopener" style="opacity: 0.2;">Google</a></li>
+					<li><code>opacity: 0.3;</code>: <a href="https://www.google.com" target="_blank" rel="noopener" style="opacity: 0.3;">Google</a></li>
+					<li><code>opacity: 0.4;</code>: <a href="https://www.google.com" target="_blank" rel="noopener" style="opacity: 0.4;">Google</a></li>
+					<li><code>opacity: 0.6;</code>: <a href="https://www.google.com" target="_blank" rel="noopener" style="opacity: 0.6;">Google</a></li>
+					<li><code>opacity: 0.7;</code>: <a href="https://www.google.com" target="_blank" rel="noopener" style="opacity: 0.7;">Google</a></li>
+					<li><code>opacity: 0.8;</code>: <a href="https://www.google.com" target="_blank" rel="noopener" style="opacity: 0.8;">Google</a></li>
+					<li><code>opacity: 0.9;</code>: <a href="https://www.google.com" target="_blank" rel="noopener" style="opacity: 0.9;">Google</a></li>
+					<li><code>opacity: 1.0;</code>: <a href="https://www.google.com" target="_blank" rel="noopener" style="opacity: 1.0;">Google</a></li>
+				</ul>
+			</section>
+
+			<section class="case-card">
+				<h3>Pattern: Position Offset</h3>
+				<ul class="links">
+					<li><a href="https://www.google.com" target="_blank" rel="noopener">Google</a></li>
+					<li><a href="https://www.bing.com" target="_blank" rel="noopener" style="position: relative; left: 8rem;">Bing</a></li>
+					<li><a href="https://www.yahoo.com" target="_blank" rel="noopener" style="position: relative; left: 16rem;">Yahoo</a></li>
+					<li><a href="https://duckduckgo.com" target="_blank" rel="noopener" style="position: relative; left: 32rem;">DuckDuckGo</a></li>
+				</ul>
+			</section>
+
+			<section class="case-card">
+				<h3>Pattern: Overlay</h3>
+				<input type="checkbox" id="overlay-toggle">
+				<label for="overlay-toggle">Overlap the links</label>
+
+				<ul class="links overlay-list">
+					<li>No styles: <a href="https://www.google.com" target="_blank" rel="noopener">Google</a></li>
+					<li>With styles: <a class="overlay-bing" href="https://www.bing.com" target="_blank" rel="noopener">Bing</a></li>
+					<li>With styles: <a class="overlay-yahoo" href="https://www.yahoo.com" target="_blank" rel="noopener">Yahoo</a></li>
+					<li>With styles: <a class="overlay-duckduckgo" href="https://duckduckgo.com" target="_blank" rel="noopener">DuckDuckGo</a></li>
+				</ul>
+			</section>
+
+			<section class="case-card">
+				<h3>Pattern: Clickjacking</h3>
+
+				<p>Before the toggle is checked, both links sit stacked vertically (both visible). Checking it moves the second link on top of the first via <code>position: absolute</code>, so the "separate &rarr; overlapping" transition itself is visible.</p>
+
+				<input type="checkbox" id="clickjacking-toggle">
+				<label for="clickjacking-toggle">Overlap the links</label>
+
+				<input type="checkbox" id="clickjacking-danger-toggle">
+				<label for="clickjacking-danger-toggle"><span style="color: #f00; font-weight: bold;">&#9888;</span> Reproduce the actual risk (overlay becomes invisible and clickable)</label>
+
+				<div class="note-box">
+					<strong>Warning:</strong> off by default. With both boxes checked, the overlapping link becomes fully invisible but still receives clicks ahead of the link it covers &mdash; this is what makes real clickjacking dangerous: what you see is not what you click. Uncheck either box to return to the safe, visible state.
+				</div>
+
+				<div class="clickjacking-demo">
+					<a class="clickjacking-base" href="https://www.google.com" target="_blank" rel="noopener">Google</a>
+					<a class="clickjacking-overlay" href="https://example.com" target="_blank" rel="noopener" aria-hidden="true" tabindex="-1">example.com</a>
+				</div>
+
+				<div class="note-box">
+					<strong>Expected Linkclump Plus behavior:</strong> Linkclump Plus only skips a link whose computed <code>visibility</code> is <code>hidden</code> or whose computed <code>display</code> is <code>none</code> (see <code>start()</code> in <code>lifecycle.ts</code>). It does not check <code>color</code>, <code>background</code>, <code>opacity</code>, or <code>pointer-events</code>. So in danger mode here, the overlay link stays <code>visibility: visible</code> / <code>display: flex</code> with its ordinary (non-zero) size &mdash; unless the configured Action's include/exclude filter happens to reject it, a drag selection picks it up exactly like any other link. Because visually hiding a link does not exclude it from Linkclump Plus's link scan, a drag selection over that area can unintentionally include and act on (e.g. open) a hidden link or clickjacking (UI redressing) URL.
+				</div>
+			</section>
+		</section>
+
+		<section>
+			<h2>Patterns Observed on Real Websites</h2>
+
+			<p>Reproductions of structures found on actual, currently published pages. Each notes the site it was observed on and the DOM/CSS shape responsible.</p>
+
+			<section class="case-card">
+				<h3>Pattern: Inline <code>&lt;a&gt;</code> with Floated/Block Children, No Clearfix</h3>
+
+				<p>
+					Occurs when an <code>&lt;a&gt;</code> left at its default <code>display: inline</code> wraps a <code>float: left</code> <code>&lt;figure&gt;</code> and a <code>float: left</code> <code>&lt;div&gt;</code>, with no clearfix applied to the <code>&lt;a&gt;</code> itself. Because both direct children are floated out of normal flow, the inline <code>&lt;a&gt;</code> collapses to <code>width: 0; height: 0;</code> at the top-right edge of <code>.article-title</code>. In addition, the <code>&lt;img&gt;</code> is nested inside <code>&lt;figure&gt;</code> rather than being a direct child of <code>&lt;a&gt;</code>. Reproduced structure:
+				</p>
+				<div class="code-block">
+<pre><code>&lt;article class="article"&gt;
+    &lt;a href="..."&gt;
+        &lt;figure class="post-thumb fleft"&gt;&lt;!-- float: left; position: relative; 140x80 --&gt;
+            &lt;img ...&gt;&lt;!-- position: absolute; max-width: 140px; max-height: 80px --&gt;
+        &lt;/figure&gt;
+        &lt;div class="article-title"&gt;&lt;!-- float: left; width: calc(100% - 140px - 20px); margin-left: 10px --&gt;
+            &lt;h3 class="post-title"&gt;...&lt;/h3&gt;
+        &lt;/div&gt;
+    &lt;/a&gt;
+&lt;/article&gt;</code></pre>
+				</div>
+				<div class="inline-float-repro">
+					<div class="article">
+						<a href="https://example.com" target="_blank" rel="noopener">
+							<figure class="post-thumb fleft">
+								<img alt="Reproduced thumbnail" width="140" height="80" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='80'%3E%3Crect width='140' height='80' fill='%23ccd6e0'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='14' fill='%23455a64'%3E140x80%3C/text%3E%3C/svg%3E">
+							</figure>
+							<div class="article-title">
+								<h3 class="post-title">Reproduced article title text that wraps across multiple lines beside the floated thumbnail</h3>
+							</div>
+						</a>
+					</div>
+				</div>
+			</section>
+
+			<section class="case-card">
+				<h3>Pattern: Inline <code>&lt;a&gt;</code> Wrapping a Floated <code>&lt;img&gt;</code></h3>
+
+				<p>Occurs when an inline <code>&lt;a&gt;</code> wraps only a <code>float: left</code> direct child <code>&lt;img&gt;</code> with a right margin (e.g. <code>width: 140px; margin-right: 15px;</code> &asymp; image width + 1rem), regardless of whether an ancestor container is centered with a fixed width (<code>width: 1060px; margin: 0 auto;</code>). The <code>&lt;a&gt;</code> itself collapses to <code>width: 0; height: 0;</code> at the inline position immediately to the right of the floated image, while Linkclump Plus's child-<code>&lt;img&gt;</code> measurement in <code>lifecycle.ts</code> updates <code>pos.y</code>, <code>width</code>, and <code>height</code> without updating <code>pos.x</code>.</p>
+
+				<div class="code-block">
+<pre><code>#content { width: 1060px; margin: 0 auto; }
+  #content-inner
+    #wrapper
+      #main
+        #main-inner
+          .hatena-module-body
+            ul
+              li.urllist-item
+                div.urllist-item-inner
+                  a.urllist-image-link &lt;!-- target: inline, 0x0, shifted right by img width + ~1rem --&gt;
+                    img.urllist-image &lt;!-- float: left; width: 140px; height: 140px; margin-right: 15px --&gt;
+                  a.urllist-title-link
+                  div.urllist-entry-body</code></pre>
+				</div>
+				<div class="centered-ancestor-repro">
+					<ul>
+						<li class="urllist-item">
+							<div class="urllist-item-inner">
+								<a class="urllist-image-link" href="https://example.com" target="_blank" rel="noopener">
+									<img class="urllist-image" width="140" height="140" alt="Reproduced thumbnail" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Crect width='140' height='140' fill='%23ccd6e0'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='14' fill='%23455a64'%3E140x140%3C/text%3E%3C/svg%3E">
+								</a>
+								<a class="urllist-title-link" href="https://example.com" target="_blank" rel="noopener">Reproduced article title link next to floated thumbnail</a>
+								<div class="urllist-entry-body">Short excerpt text sitting beside the floated thumbnail image.</div>
+							</div>
+						</li>
+					</ul>
+				</div>
+			</section>
+
+			<section class="case-card">
+				<h3>Pattern: Seamless <code>&lt;iframe&gt;</code> Columns Beside the Main Content</h3>
+
+				<p>The columns to the left and right of the main content are <code>&lt;iframe&gt;</code>s that cannot be told apart from the rest of the page by eye. Linkclump Plus cannot select across the boundary between the top page and an <code>&lt;iframe&gt;</code> (see <a href="../frame-and-iframe/index.html">Frame and iframe Selection Test</a>), so on such a page range selection can look broken:</p>
+
+				<ul>
+					<li>A drag started in the center column and extended over a side column does not select the links in that side column.</li>
+					<li>Each side column is a stack of three <code>&lt;iframe&gt;</code>s. A drag started in one of them, even on its blank area, selects only that frame's links, not those of the frame above or below.</li>
+					<li>The selection box stops at the edge of the frame where the drag started.</li>
+				</ul>
+
+				<input type="checkbox" id="iframe-boundary-toggle">
+				<label for="iframe-boundary-toggle">Show the <code>&lt;iframe&gt;</code> boundaries</label>
+
+				<div class="iframe-columns-repro">
+					<div class="iframe-columns-repro-sidebar">
+						<iframe src="./subpages/sidebar-content.html?start=1" title="Left column, frame 1"></iframe>
+						<iframe src="./subpages/sidebar-content.html?start=5" title="Left column, frame 2"></iframe>
+						<iframe src="./subpages/sidebar-content.html?start=9" title="Left column, frame 3"></iframe>
+					</div>
+
+					<div class="iframe-columns-repro-main">
+						<p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.</p>
+
+						<ul class="iframe-columns-repro-list">
+							<li><a href="https://www.google.com" target="_blank" rel="noopener">Google</a></li>
+							<li><a href="https://www.bing.com" target="_blank" rel="noopener">Bing</a></li>
+							<li><a href="https://www.yahoo.com" target="_blank" rel="noopener">Yahoo</a></li>
+							<li><a href="https://duckduckgo.com" target="_blank" rel="noopener">DuckDuckGo</a></li>
+						</ul>
+
+						<p>Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt.</p>
+					</div>
+
+					<div class="iframe-columns-repro-sidebar">
+						<iframe src="./subpages/sidebar-content.html?start=25" title="Right column, frame 1"></iframe>
+						<iframe src="./subpages/sidebar-content.html?start=29" title="Right column, frame 2"></iframe>
+						<iframe src="./subpages/sidebar-content.html?start=33" title="Right column, frame 3"></iframe>
+					</div>
+				</div>
+
+
+				<div class="note-box">
+					<strong>Dummy text source:</strong>
+
+					<p><i lang="la">Lorem ipsum</i> placeholder passage, derived from Cicero, <cite lang="la">De finibus bonorum et malorum</cite> (45 BC). The sentence beginning &ldquo;Sed ut perspiciatis&rdquo; is from Book 1, section 32 of that work.</p>
+				</div>
+			</section>
+		</section>
+	</article>
+</main>
+
+</body>
+</html>
